@@ -173,8 +173,11 @@ export default function TodayPage() {
       const stats = parseSheetData(c.sheetData);
       const status = getCustomerStatus(stats);
       const done = status === "DV – Done";
-      const handoverDate = addDays(stats.startDate, stats.durationDays);
-      const remaining = getRemainingDays(handoverDate, done && c.completedAt ? c.completedAt : null);
+      const mNghiemThu = stats.milestones.find(m => m.name.toLowerCase().includes('nghiệm thu') || m.name.toLowerCase().includes('buổi 3'));
+      const sheetHandover = mNghiemThu?.end || mNghiemThu?.start || null;
+      const handoverDate = (sheetHandover && /^\d{4}-\d{2}-\d{2}/.test(sheetHandover)) ? sheetHandover.slice(0, 10) : addDays(stats.startDate, stats.durationDays);
+      const effectiveCompletedAt = done ? (c.completedAt || handoverDate) : null;
+      const remaining = getRemainingDays(handoverDate, effectiveCompletedAt);
       map.set(c.id, { stats, status, remaining, handoverDate });
     }
     return map;
