@@ -7,24 +7,24 @@ import type { CustomerStatusKey } from '../domain/types';
 export type Tone = 'red' | 'yellow' | 'green' | 'blue' | 'gray' | 'purple' | 'orange' | 'slate' | 'dark-green' | 'dark-yellow' | 'dark-blue';
 
 const TONE: Record<Tone, string> = {
-  red: 'bg-red-100 text-red-700 ring-red-200 dark:bg-red-950/60 dark:text-red-300 dark:ring-red-900',
-  yellow: 'bg-amber-100 text-amber-800 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-900',
-  green: 'bg-emerald-100 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-900',
-  blue: 'bg-sky-100 text-sky-700 ring-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:ring-sky-900',
-  gray: 'bg-slate-200 text-slate-700 ring-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
-  purple: 'bg-violet-100 text-violet-700 ring-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:ring-violet-900',
-  orange: 'bg-orange-100 text-orange-700 ring-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:ring-orange-900',
-  slate: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800/70 dark:text-slate-400 dark:ring-slate-700',
-  'dark-green': 'bg-green-200 text-green-800 ring-green-400 dark:bg-green-900/80 dark:text-green-200 dark:ring-green-700',
-  'dark-yellow': 'bg-amber-200 text-amber-800 ring-amber-400 dark:bg-amber-900/80 dark:text-amber-200 dark:ring-amber-700',
-  'dark-blue': 'bg-blue-200 text-blue-800 ring-blue-400 dark:bg-blue-900/80 dark:text-blue-200 dark:ring-blue-700',
+  red: 'bg-red-100 text-red-800 ring-red-300 dark:bg-red-950/70 dark:text-red-200 dark:ring-red-800',
+  yellow: 'bg-amber-100 text-amber-900 ring-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:ring-amber-800',
+  green: 'bg-emerald-100 text-emerald-800 ring-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-200 dark:ring-emerald-800',
+  blue: 'bg-sky-100 text-sky-800 ring-sky-300 dark:bg-sky-950/70 dark:text-sky-200 dark:ring-sky-800',
+  gray: 'bg-slate-200 text-slate-800 ring-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-600',
+  purple: 'bg-violet-100 text-violet-800 ring-violet-300 dark:bg-violet-950/70 dark:text-violet-200 dark:ring-violet-800',
+  orange: 'bg-orange-100 text-orange-800 ring-orange-300 dark:bg-orange-950/70 dark:text-orange-200 dark:ring-orange-800',
+  slate: 'bg-slate-200/80 text-slate-700 ring-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600',
+  'dark-green': 'bg-emerald-600 text-white ring-emerald-700 dark:bg-emerald-700 dark:text-white dark:ring-emerald-500',
+  'dark-yellow': 'bg-amber-500 text-white ring-amber-600 dark:bg-amber-600 dark:text-white dark:ring-amber-400',
+  'dark-blue': 'bg-blue-600 text-white ring-blue-700 dark:bg-blue-700 dark:text-white dark:ring-blue-500',
 };
 
 export function Badge({ tone = 'slate', children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${TONE[tone]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${TONE[tone]}`}
     >
       {children}
     </span>
@@ -42,11 +42,23 @@ export function CustomerStatusBadge({ status }: { status: CustomerStatusKey }) {
   return <Badge tone={tone[status]}>{CUSTOMER_STATUS_LABEL[status]}</Badge>;
 }
 
-export function ProgressBar({ percent, tone = 'indigo' }: { percent: number; tone?: 'indigo' | 'green' | 'red' }) {
-  const color = tone === 'green' ? 'bg-gradient-to-r from-emerald-400 to-emerald-600' : tone === 'red' ? 'bg-gradient-to-r from-red-400 to-red-600' : 'bg-gradient-to-r from-orange-400 to-orange-600';
+export function ProgressBar({ percent, tone }: { percent: number; tone?: 'indigo' | 'green' | 'red' }) {
+  const pct = Math.min(100, Math.max(0, percent));
+  let color = 'bg-gradient-to-r from-slate-400 to-slate-500';
+  if (tone === 'red') {
+    color = 'bg-gradient-to-r from-red-500 to-rose-600';
+  } else if (tone === 'green' || pct >= 100) {
+    color = 'bg-gradient-to-r from-emerald-500 to-teal-600';
+  } else if (pct >= 76) {
+    color = 'bg-gradient-to-r from-indigo-500 to-blue-600';
+  } else if (pct >= 51) {
+    color = 'bg-gradient-to-r from-orange-500 to-orange-600';
+  } else if (pct >= 26) {
+    color = 'bg-gradient-to-r from-amber-400 to-amber-500';
+  }
   return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-orange-100 dark:bg-slate-800">
-      <div className={`relative h-full overflow-hidden rounded-full transition-all duration-700 ease-out ${color}`} style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}>
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+      <div className={`relative h-full overflow-hidden rounded-full transition-all duration-700 ease-out ${color}`} style={{ width: `${pct}%` }}>
         <span className="shimmer-bar absolute inset-0" />
       </div>
     </div>

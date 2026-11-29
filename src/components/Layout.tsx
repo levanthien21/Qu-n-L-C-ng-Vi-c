@@ -136,7 +136,7 @@ export default function Layout() {
           `group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-all duration-200 ${
             isActive
               ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/30'
-              : 'text-slate-600 hover:translate-x-1 hover:bg-orange-50 hover:text-orange-700 dark:text-slate-400 dark:hover:bg-slate-800/50'
+              : 'text-slate-700 hover:translate-x-1 hover:bg-orange-50 hover:text-orange-700 dark:text-slate-300 dark:hover:bg-slate-800'
           }`
         }
         onClick={() => {
@@ -163,8 +163,8 @@ export default function Layout() {
         </button>
       </div>
 
-      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white/90 backdrop-blur dark:bg-slate-900/90 border-r border-orange-100 dark:border-slate-800 flex flex-col">
-        <div className="h-20 hidden lg:flex items-center px-5 border-b border-orange-100 dark:border-slate-800">
+      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+        <div className="h-20 hidden lg:flex items-center px-5 border-b border-slate-200 dark:border-slate-800">
           <Link to="/" className="flex items-center gap-3 group">
             <img
               src="/logo.png?v=2"
