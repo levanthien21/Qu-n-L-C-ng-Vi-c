@@ -13,6 +13,7 @@ import { currentMonthKey, getBadgeTone, getCustomerSummary } from '../domain/cus
 import { Badge, ProgressBar } from '../components/ui';
 import { callGemini } from '../utils/gemini';
 import { sendTelegramMessage } from '../utils/telegram';
+import { toast } from '../components/Toast';
 import type { Customer } from '../domain/types';
 
 type CarePhase = 'early' | 'mid';
@@ -128,7 +129,7 @@ Chỉ trả về nội dung tin nhắn sạch (không Markdown) để copy gửi
 
   const sendReminderToTelegram = async () => {
     if (!settings.telegramToken || !settings.telegramChatId) {
-      alert('Bạn chưa cấu hình Telegram Bot trong mục Cài đặt');
+      toast.error('Bạn chưa cấu hình Telegram Bot trong mục Cài đặt');
       return;
     }
     const pending = activeList.filter((x) => !(phase === 'early' ? x.early?.done : x.mid?.done));
@@ -140,7 +141,7 @@ Chỉ trả về nội dung tin nhắn sạch (không Markdown) để copy gửi
           pending.map((x, i) => `${i + 1}. ${x.c.name} (${x.s.status})`).join('\n');
 
     await sendTelegramMessage(settings.telegramToken, settings.telegramChatId, msg);
-    alert('Đã gửi danh sách nhắc chăm sóc sang Telegram');
+    toast.success('Đã gửi danh sách nhắc chăm sóc sang Telegram');
   };
 
   const earlyDone = earlyList.filter((x) => x.early?.done).length;

@@ -23,6 +23,7 @@ import {
   type ParsedDutyData,
 } from '../domain/dutyParser';
 import { sendTelegramMessage } from '../utils/telegram';
+import { toast } from '../components/Toast';
 
 function extractSheetId(url: string): string | null {
   const m = (url || '').match(/\/d\/([a-zA-Z0-9-_]+)/);
@@ -155,16 +156,16 @@ export default function DutySchedulePage() {
     if (!parsed) return;
     if (!botToken || !groupChatId) {
       setShowConfig(true);
-      alert('Vui lòng nhập Group Chat ID trong mục Nhóm Telegram');
+      toast.error('Vui lòng nhập Group Chat ID trong mục Nhóm Telegram');
       return;
     }
     const msg = buildDailyDutyTelegramMessage(parsed);
     await sendTelegramMessage(botToken, groupChatId, msg);
-    alert('Đã gửi thông báo lịch trực hôm nay vào nhóm Telegram');
+    toast.success('Đã gửi thông báo lịch trực hôm nay vào nhóm Telegram');
   };
 
   const handleActivateWebhook = async () => {
-    if (!botToken) return alert('Vui lòng nhập Bot Token trước');
+    if (!botToken) return toast.error('Vui lòng nhập Bot Token trước');
     const sheetId = extractSheetId(sheetUrl) || '1PRvzKQO3BLEkF6zJCwdRbnbOoWUW-P8da11Bo1sjwxE';
     const webhookUrl = `${window.location.origin}/api/telegram-webhook?token=${encodeURIComponent(botToken)}&sheetId=${encodeURIComponent(sheetId)}`;
     setSettingWebhook(true);
@@ -175,10 +176,10 @@ export default function DutySchedulePage() {
         body: JSON.stringify({ url: webhookUrl }),
       });
       const json = await res.json();
-      if (json.ok) alert('Đã kích hoạt Bot và Menu tìm kiếm trong nhóm Telegram');
-      else alert('Lỗi setWebhook: ' + (json.description || 'Unknown'));
+      if (json.ok) toast.success('Đã kích hoạt Bot và Menu tìm kiếm trong nhóm Telegram');
+      else toast.error('Lỗi setWebhook: ' + (json.description || 'Unknown'));
     } catch {
-      alert('Lỗi kết nối tới Telegram API');
+      toast.error('Lỗi kết nối tới Telegram API');
     } finally {
       setSettingWebhook(false);
     }

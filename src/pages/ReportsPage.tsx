@@ -16,6 +16,7 @@ import { buildAutoReport, type ReportKind } from '../utils/reportBuilder';
 import { getCustomerSummary, todayLocalKey } from '../domain/customerHelpers';
 import { buildWorkspaceContext, callGemini } from '../utils/gemini';
 import { sendTelegramMessage } from '../utils/telegram';
+import { toast } from '../components/Toast';
 import type { DailyPlanItem } from '../domain/types';
 
 const REPORT_TABS: { key: ReportKind; label: string; sub: string }[] = [
@@ -96,7 +97,7 @@ export default function ReportsPage() {
       }
     }
     if (suggestions.length === 0) {
-      alert('Không tìm thấy lịch họp hôm nay hoặc khách sắp đến hạn để gợi ý');
+      toast.info('Không tìm thấy lịch họp hôm nay hoặc khách sắp đến hạn để gợi ý');
       return;
     }
     const existingTexts = new Set(todayPlans.map((p) => p.text));
@@ -121,12 +122,12 @@ export default function ReportsPage() {
         [kind]: templateDraft,
       },
     });
-    alert('Đã lưu form báo cáo mẫu');
+    toast.success('Đã lưu form báo cáo mẫu');
   };
 
   const generateWithAI = async () => {
     if (!settings.geminiApiKey) {
-      alert('Vui lòng nhập Gemini API Key trong mục Cài đặt hoặc Trợ lý AI');
+      toast.error('Vui lòng nhập Gemini API Key trong mục Cài đặt hoặc Trợ lý AI');
       return;
     }
     setLoadingAI(true);
@@ -145,8 +146,9 @@ export default function ReportsPage() {
         messages: [{ role: 'user', text: prompt }],
       });
       setReportText(result);
+      toast.success('AI đã soạn xong báo cáo');
     } catch (e: any) {
-      alert(e?.message || 'Lỗi khi gọi Gemini AI');
+      toast.error(e?.message || 'Lỗi khi gọi Gemini AI');
     } finally {
       setLoadingAI(false);
     }
@@ -155,16 +157,17 @@ export default function ReportsPage() {
   const handleCopy = () => {
     navigator.clipboard.writeText(reportText);
     setCopied(true);
+    toast.success('Đã copy nội dung báo cáo');
     setTimeout(() => setCopied(false), 1800);
   };
 
   const handleSendTelegram = async () => {
     if (!settings.telegramToken || !settings.telegramChatId) {
-      alert('Bạn chưa cấu hình Bot Telegram trong mục Cài đặt');
+      toast.error('Bạn chưa cấu hình Bot Telegram trong mục Cài đặt');
       return;
     }
     await sendTelegramMessage(settings.telegramToken, settings.telegramChatId, reportText);
-    alert('Đã gửi báo cáo lên Telegram');
+    toast.success('Đã gửi báo cáo lên Telegram');
   };
 
   return (

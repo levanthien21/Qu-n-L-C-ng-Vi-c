@@ -13,6 +13,7 @@ import { useStore } from '../store/useStore';
 import { ASSISTANT_SYSTEM_PROMPT, buildWorkspaceContext, callGemini, type GeminiMessage } from '../utils/gemini';
 import { currentMonthKey, getCustomerSummary, todayLocalKey } from '../domain/customerHelpers';
 import { sendTelegramMessage } from '../utils/telegram';
+import { toast } from '../components/Toast';
 
 interface ChatMessage extends GeminiMessage {
   time: string;
@@ -192,16 +193,17 @@ export default function AIAssistantPage() {
   const copyText = (idx: number, text: string) => {
     navigator.clipboard.writeText(text);
     setCopiedIdx(idx);
+    toast.success('Đã copy nội dung sạch');
     setTimeout(() => setCopiedIdx(null), 1800);
   };
 
   const pushToTelegram = async (text: string) => {
     if (!settings.telegramToken || !settings.telegramChatId) {
-      alert('Bạn chưa cấu hình Bot Telegram trong mục Cài đặt');
+      toast.error('Bạn chưa cấu hình Bot Telegram trong mục Cài đặt');
       return;
     }
     await sendTelegramMessage(settings.telegramToken, settings.telegramChatId, `TRỢ LÝ AI TỔNG HỢP\n\n${text}`);
-    alert('Đã gửi nội dung sang Telegram');
+    toast.success('Đã gửi nội dung sang Telegram');
   };
 
   return (

@@ -6,6 +6,7 @@ import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
 import { getCustomerSummary, todayLocalKey } from '../domain/customerHelpers';
 import { Badge, type Tone } from '../components/ui';
+import { toast } from '../components/Toast';
 
 registerLocale('vi', vi);
 
@@ -107,7 +108,7 @@ export default function SchedulePage() {
     if (!customer || !date) return;
 
     if (date.getTime() < Date.now() - 60000) {
-      alert('Không thể đặt lịch ở thời điểm trong quá khứ');
+      toast.error('Không thể đặt lịch ở thời điểm trong quá khứ');
       return;
     }
 
@@ -143,6 +144,7 @@ export default function SchedulePage() {
 
     setDate(null);
     setNote('');
+    toast.success(`Đã đặt lịch hẹn với ${customer.name}`);
   };
 
   const toggleDone = (cId: string, mId: string) => {
@@ -164,7 +166,7 @@ export default function SchedulePage() {
 
   const remindNow = async (customerName: string, mDate: string, mNote: string) => {
     if (!settings.telegramToken || !settings.telegramChatId) {
-      alert('Bạn chưa cấu hình Telegram Bot trong Cài đặt');
+      toast.error('Bạn chưa cấu hình Telegram Bot trong Cài đặt');
       return;
     }
     const timeStr = new Date(mDate).toLocaleString('vi-VN', {
@@ -179,7 +181,7 @@ export default function SchedulePage() {
       settings.telegramChatId,
       `🔔 <b>NHẮC LỊCH HỌP</b>\nKhách hàng: <b>${customerName}</b>\nNội dung: ${mNote}\nThời gian: ${timeStr}`,
     );
-    alert('Đã gửi nhắc lịch sang Telegram');
+    toast.success('Đã gửi nhắc lịch sang Telegram');
   };
 
   return (

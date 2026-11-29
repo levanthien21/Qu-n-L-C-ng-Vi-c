@@ -141,9 +141,9 @@ export default function Layout() {
         to={to}
         end={end}
         className={({ isActive }) =>
-          `flex h-11 items-center gap-3 rounded-xl px-2.5 text-[14px] transition-all duration-150 ${
+          `flex h-11 items-center gap-3 rounded-xl px-2.5 text-[14px] active:scale-[0.98] transition-[background-color,color,transform,box-shadow] duration-150 ${
             isActive
-              ? 'bg-gradient-to-r from-[#ff6a13] to-[#ea3c0c] font-semibold text-white shadow-md shadow-orange-500/30'
+              ? 'bg-gradient-to-r from-[#ff6a13] to-[#ea3c0c] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_12px_rgba(234,60,12,0.3)]'
               : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
           }`
         }

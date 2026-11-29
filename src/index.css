@@ -3,7 +3,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Rich Brand Orange + Apple macOS Vibrant Design Tokens */
+/* Rich Brand Orange + Emil Kowalski Design Engineering Tokens */
 :root {
   --bg-page: #fce7d2;
   --bg-card: #ffffff;
@@ -18,6 +18,9 @@
   --accent-hover: #dc3f08;
   --accent-soft: #ffe7d9;
   --accent-ring: rgba(249, 83, 22, 0.24);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html.dark {
@@ -135,20 +138,21 @@ html.dark {
     padding: 8px 15px;
     font-size: 13.5px;
     line-height: 18px;
-    transition: background-color 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+    touch-action: manipulation;
+    transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 110ms var(--ease-out);
   }
   .btn:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
   .btn-primary {
     @apply btn;
     background: linear-gradient(135deg, #ff6a13 0%, #ea3c0c 100%);
     color: #ffffff;
-    box-shadow: 0 4px 12px rgba(234, 60, 12, 0.3);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 12px rgba(234, 60, 12, 0.3);
   }
   .btn-primary:hover:not(:disabled) {
     background: linear-gradient(135deg, #f45c08 0%, #d43106 100%);
-    box-shadow: 0 6px 16px rgba(234, 60, 12, 0.4);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px rgba(234, 60, 12, 0.38);
   }
   .btn-secondary {
     @apply btn;
@@ -298,4 +302,66 @@ html.dark tbody tr:hover {
 }
 .react-datepicker__time-list-item--disabled {
   display: none !important;
+}
+
+/* Emil Kowalski fluid enter/exit keyframes (scale 0.96 + blur 2px, never from 0) */
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes toastExit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+
+.modal-enter {
+  animation: modalEnter 220ms var(--ease-out) both;
+}
+
+.toast-enter {
+  animation: toastEnter 240ms var(--ease-drawer) both;
+}
+
+.toast-exit {
+  animation: toastExit 200ms var(--ease-out) forwards;
+}
+
+.react-datepicker-popper {
+  transform-origin: top center;
+  animation: modalEnter 160ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

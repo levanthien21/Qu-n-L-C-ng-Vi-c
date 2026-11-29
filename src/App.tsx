@@ -10,6 +10,7 @@ import AIAssistantPage from './pages/AIAssistantPage';
 import SettingsPage from './pages/SettingsPage';
 import TemplatesPage from './pages/TemplatesPage';
 import ImportExportPage from './pages/ImportExportPage';
+import { Toaster } from './components/Toast';
 import { useStore } from './store/useStore';
 
 function WorkspaceLogin() {
@@ -76,6 +77,7 @@ function App() {
 
   return (
     <HashRouter>
+      <Toaster />
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<TodayPage />} />
