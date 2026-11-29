@@ -53,6 +53,10 @@ export function MeetingScheduler({ customer }: { customer: Customer }) {
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!date) return;
+    if (date.getTime() < Date.now() - 60000) {
+      alert('Không thể đặt lịch ở ngày/giờ trong quá khứ!');
+      return;
+    }
     const label = typeOf(type).label;
     const isoDate = toLocalInput(date);
     const m = { id: Date.now().toString(), date: isoDate, note: label, type };
@@ -163,6 +167,8 @@ export function MeetingScheduler({ customer }: { customer: Customer }) {
               timeCaption="Giờ"
               dateFormat="dd/MM/yyyy HH:mm"
               locale="vi"
+              minDate={new Date()}
+              filterTime={(time) => time.getTime() > Date.now()}
               portalId="root"
               popperClassName="!z-[9999]"
               placeholderText="Chọn ngày giờ..."

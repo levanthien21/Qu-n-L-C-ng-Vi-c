@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   CalendarPlus,
@@ -14,7 +14,7 @@ import DatePicker, { registerLocale } from 'react-datepicker';
 import { vi } from 'date-fns/locale/vi';
 import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
-import { todayLocalKey } from '../domain/customerHelpers';
+import { getCustomerSummary, todayLocalKey } from '../domain/customerHelpers';
 
 registerLocale('vi', vi);
 
@@ -50,11 +50,31 @@ export default function SchedulePage() {
   const settings = useStore((s) => s.settings);
   const updateCustomer = useStore((s) => s.updateCustomer);
 
-  const [customerId, setCustomerId] = useState(customers[0]?.id || '');
+  // Tách riêng nhóm Đang triển khai (mặc định) và Đã hoàn thành để không bị rối khi đặt lịch
+  const { activeCustomers, doneCustomers } = useMemo(() => {
+    const active: typeof customers = [];
+    const done: typeof customers = [];
+    for (const c of customers) {
+      if (getCustomerSummary(c).isDone) done.push(c);
+      else active.push(c);
+    }
+    return { activeCustomers: active, doneCustomers: done };
+  }, [customers]);
+
+  const [customerGroup, setCustomerGroup] = useState<'active' | 'done'>('active');
+  const selectableCustomers = customerGroup === 'active' ? activeCustomers : doneCustomers;
+
+  const [customerId, setCustomerId] = useState('');
   const [type, setType] = useState('kickoff');
   const [date, setDate] = useState<Date | null>(null);
   const [note, setNote] = useState('');
   const [tab, setTab] = useState<'upcoming' | 'today' | 'overdue' | 'done'>('upcoming');
+
+  useEffect(() => {
+    if (!selectableCustomers.some((c) => c.id === customerId)) {
+      setCustomerId(selectableCustomers[0]?.id || '');
+    }
+  }, [selectableCustomers, customerId]);
 
   const allMeetings = useMemo(() => {
     return customers
@@ -70,6 +90,7 @@ export default function SchedulePage() {
 
   const todayKey = todayLocalKey();
   const nowMs = Date.now();
+  const nowHour = new Date().getHours();
 
   const stats = useMemo(() => {
     const upcoming = allMeetings.filter((m) => !m.done && new Date(m.date).getTime() >= nowMs - 3600000);
@@ -85,14 +106,20 @@ export default function SchedulePage() {
     const d = new Date();
     d.setDate(d.getDate() + daysAhead);
     d.setHours(hour, minute, 0, 0);
+    if (d.getTime() <= Date.now()) return;
     setDate(d);
   };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    const targetId = customerId || customers[0]?.id;
-    const customer = customers.find((c) => c.id === targetId);
+    const targetId = customerId || selectableCustomers[0]?.id;
+    const customer = selectableCustomers.find((c) => c.id === targetId);
     if (!customer || !date) return;
+
+    if (date.getTime() < Date.now() - 60000) {
+      alert('Không thể đặt lịch ở ngày/giờ trong quá khứ. Vui lòng chọn thời điểm trong tương lai!');
+      return;
+    }
 
     const typeLabel = typeOf(type).label;
     const finalNote = note.trim() ? `${typeLabel} — ${note.trim()}` : typeLabel;
@@ -174,7 +201,7 @@ export default function SchedulePage() {
             Trung tâm Lịch họp & Đặt lịch
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Đặt lịch nhanh cho mọi khách hàng — tự động nhắc Telegram trước 30 phút, 10 phút và đúng giờ hẹn.
+            Đặt lịch nhanh cho khách đang triển khai (hoặc chọn nhóm khách đã hoàn thành khi cần) — tự động nhắc Telegram trước 30p, 10p và đúng giờ.
           </p>
         </div>
       </div>
@@ -202,12 +229,45 @@ export default function SchedulePage() {
       {/* Quick Schedule Form */}
       <form onSubmit={handleAdd} className="card relative z-20 p-4 border-orange-200/80 space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <CalendarPlus size={16} className="text-orange-500" /> Đặt lịch hẹn nhanh
-          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <CalendarPlus size={16} className="text-orange-500" /> Đặt lịch hẹn nhanh
+            </h2>
+
+            {/* Segmented switch: Active vs Done customers */}
+            <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200/80 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => setCustomerGroup('active')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                  customerGroup === 'active'
+                    ? 'bg-white dark:bg-slate-700 text-orange-600 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                Đang triển khai ({activeCustomers.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCustomerGroup('done')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                  customerGroup === 'done'
+                    ? 'bg-white dark:bg-slate-700 text-emerald-600 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                Đã hoàn thành ({doneCustomers.length})
+              </button>
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => quickPick(0, 14)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Hôm nay 14:00</button>
-            <button type="button" onClick={() => quickPick(0, 16)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Hôm nay 16:00</button>
+            {nowHour < 14 && (
+              <button type="button" onClick={() => quickPick(0, 14)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Hôm nay 14:00</button>
+            )}
+            {nowHour < 16 && (
+              <button type="button" onClick={() => quickPick(0, 16)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Hôm nay 16:00</button>
+            )}
             <button type="button" onClick={() => quickPick(1, 9)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Ngày mai 09:00</button>
             <button type="button" onClick={() => quickPick(1, 14)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Ngày mai 14:00</button>
           </div>
@@ -217,11 +277,16 @@ export default function SchedulePage() {
           <div className="md:col-span-3">
             <select
               className="input"
-              value={customerId || customers[0]?.id || ''}
+              value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
+              disabled={selectableCustomers.length === 0}
             >
-              {customers.length === 0 && <option value="">(Chưa có khách hàng)</option>}
-              {customers.map((c) => (
+              {selectableCustomers.length === 0 && (
+                <option value="">
+                  {customerGroup === 'active' ? '(Không có khách đang triển khai)' : '(Chưa có khách đã hoàn thành)'}
+                </option>
+              )}
+              {selectableCustomers.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
@@ -243,6 +308,8 @@ export default function SchedulePage() {
               timeCaption="Giờ"
               dateFormat="dd/MM/yyyy HH:mm"
               locale="vi"
+              minDate={new Date()}
+              filterTime={(time) => time.getTime() > Date.now()}
               portalId="root"
               popperClassName="!z-[9999]"
               placeholderText="Chọn ngày & giờ họp..."
@@ -259,7 +326,7 @@ export default function SchedulePage() {
             />
           </div>
           <div className="md:col-span-2">
-            <button type="submit" disabled={!date || customers.length === 0} className="btn-primary w-full h-full">
+            <button type="submit" disabled={!date || selectableCustomers.length === 0} className="btn-primary w-full h-full">
               Đặt lịch
             </button>
           </div>

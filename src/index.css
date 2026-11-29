@@ -111,6 +111,12 @@ tbody tr:hover { background-color: rgba(255, 106, 19, 0.045); }
 .react-datepicker__day--keyboard-selected {
   @apply bg-orange-200 text-orange-800 dark:bg-slate-700 dark:text-orange-300 rounded-lg;
 }
+.react-datepicker__day--disabled {
+  @apply opacity-25 cursor-not-allowed hover:bg-transparent !important;
+}
+.react-datepicker__time-list-item--disabled {
+  display: none !important;
+}
 .react-datepicker__time-container {
   @apply border-l border-orange-100 dark:border-slate-700 w-24;
 }
