@@ -50,10 +50,58 @@ export default async function handler(_req: any, res: any) {
       const chatId = settings.telegramChatId;
 
       if (!token || !chatId) {
-        continue;
+        // Still allow duty group notification if configured separately
+        if (!settings.dutyTelegramChatId || !(settings.dutyTelegramToken || token)) {
+          continue;
+        }
       }
 
       let hasUpdates = false;
+
+      // --- 0. DAILY TEAM DUTY SCHEDULE NOTIFICATION (08:00 AM & 18:00 PM VN) ---
+      const dutyToken = settings.dutyTelegramToken || token;
+      const dutyChatId = settings.dutyTelegramChatId;
+      if (dutyToken && dutyChatId && settings.dutyAutoNotify !== false) {
+        const shouldMorning = vnHour === 8 && vnMin < 30 && settings.lastDutyMorningNotify !== currentDateStr;
+        const shouldEvening = vnHour === 18 && vnMin < 25 && settings.lastDutyEveningNotify !== currentDateStr;
+        if (shouldMorning || shouldEvening) {
+          const dutyUrl =
+            settings.dutySheetUrl ||
+            'https://docs.google.com/spreadsheets/d/1PRvzKQO3BLEkF6zJCwdRbnbOoWUW-P8da11Bo1sjwxE/edit?usp=sharing';
+          const gasUrl =
+            settings.googleScriptUrl ||
+            'https://script.google.com/macros/s/AKfycbx7jw3ZTcMh0t6ROz4wL6kYsVnvBzj_RPxZZh9HAhMGfACUcFL3ZXrxjv0AME17O6I/exec';
+          const mId = dutyUrl.match(/\/d\/([a-zA-Z0-9-_]+)/);
+          if (mId) {
+            try {
+              const dRes = await fetch(`${gasUrl}?id=${mId[1]}`);
+              const dJson = await dRes.json();
+              if (dJson.success && dJson.data) {
+                const todayDDMM = `${String(vnDay).padStart(2, '0')}/${String(vnMonth).padStart(2, '0')}`;
+                const tmrDDMM = `${String(tomorrowObj.getUTCDate()).padStart(2, '0')}/${String(tomorrowObj.getUTCMonth() + 1).padStart(2, '0')}`;
+                const msg = buildDutyCronMsg(dJson.data, todayDDMM, tmrDDMM, shouldEvening ? 'evening' : 'morning');
+                if (msg) {
+                  await sendTelegram(dutyToken, dutyChatId, msg);
+                  if (shouldMorning) settings.lastDutyMorningNotify = currentDateStr;
+                  if (shouldEvening) settings.lastDutyEveningNotify = currentDateStr;
+                  hasUpdates = true;
+                }
+              }
+            } catch (e) {
+              console.error('Duty cron error:', e);
+            }
+          }
+        }
+      }
+
+      if (!token || !chatId) {
+        if (hasUpdates) {
+          globalHasUpdates = true;
+          appData.settings = settings;
+          updatePromises.push(Promise.resolve(supabase.from('app_data').upsert({ id: tenantId, data: appData })));
+        }
+        continue;
+      }
 
       // Helper to classify active vs done
       const isCustomerDone = (c: any): boolean => {
@@ -315,4 +363,81 @@ function parseMilestones(data: any): any[] {
     }
   }
   return milestones;
+}
+
+function buildDutyCronMsg(data: Record<string, any[][]>, todayDDMM: string, tmrDDMM: string, mode: 'morning' | 'evening'): string | null {
+  const norm = (s: string) =>
+    String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+  const keys = Object.keys(data || {});
+  const dutyKey = keys.find((k) => norm(k).includes('lich truc moi')) || keys.find((k) => norm(k).includes('lich truc'));
+  if (!dutyKey || !Array.isArray(data[dutyKey])) return null;
+
+  const parseCell = (raw: string) => {
+    const lines = String(raw || '').trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return null;
+    const m = lines[0].match(/^(\d{1,2})\/(\d{1,2})/);
+    if (!m) return null;
+    const dk = `${String(Number(m[1])).padStart(2, '0')}/${String(Number(m[2])).padStart(2, '0')}`;
+    const staff = lines.slice(1).map((l) => l.replace(/^\+\s*/, '').replace(/Tỗi/gi, 'Tối').trim()).filter(Boolean);
+    return { dk, staff };
+  };
+
+  let todayStaff: string[] = [];
+  let tmrStaff: string[] = [];
+  const rows = data[dutyKey];
+  const hIdx = rows.findIndex((r) => norm(String(r?.[0] || '')) === 'tuan');
+  if (hIdx >= 0) {
+    for (let i = hIdx + 1; i < rows.length; i++) {
+      for (let col = 2; col < (rows[i]?.length || 0); col++) {
+        const p = parseCell(String(rows[i][col] || ''));
+        if (!p) continue;
+        if (p.dk === todayDDMM) todayStaff = p.staff;
+        if (p.dk === tmrDDMM) tmrStaff = p.staff;
+      }
+    }
+  }
+
+  let todayOff: string[] = [];
+  const offKey = keys.find((k) => norm(k).includes('nghi'));
+  if (offKey && Array.isArray(data[offKey])) {
+    for (const r of data[offKey]) {
+      for (let col = 1; col < (r?.length || 0); col++) {
+        const p = parseCell(String(r[col] || ''));
+        if (p && p.dk === todayDDMM) todayOff = p.staff;
+      }
+    }
+  }
+
+  const contacts: { name: string; phone: string }[] = [];
+  const cKey = keys.find((k) => norm(k).includes('lien he'));
+  if (cKey && Array.isArray(data[cKey])) {
+    for (let i = 1; i < data[cKey].length; i++) {
+      const name = String(data[cKey][i]?.[0] || '').trim();
+      const phone = String(data[cKey][i]?.[1] || '').trim();
+      if (name && phone) contacts.push({ name, phone });
+    }
+  }
+  const joined = norm(todayStaff.join(' '));
+  const todayPhones = contacts.filter((c) => joined.includes(norm(c.name)));
+
+  if (mode === 'evening') {
+    return (
+      `🔔 <b>NHẮC CA TRỰC TỐI HÔM NAY (${todayDDMM} · 18:30–22:00)</b>\n\n` +
+      `🔥 <b>Nhân sự trực tối nay:</b>\n` +
+      (todayStaff.length ? todayStaff.map((s) => `• <b>${s}</b>`).join('\n') : '• (Chưa có dữ liệu)') +
+      (todayPhones.length ? `\n📞 Liên hệ: ${todayPhones.map((p) => `${p.name} (${p.phone})`).join(' · ')}` : '') +
+      `\n\nChúc anh/chị ca trực suôn sẻ!`
+    );
+  }
+
+  return (
+    `📢 <b>THÔNG BÁO LỊCH TRỰC HÔM NAY (${todayDDMM})</b>\n` +
+    `⏰ Ca tối: 9:00–13:00 & 18:30–22:00\n\n` +
+    `🔥 <b>TRỰC HÔM NAY (${todayDDMM}):</b>\n` +
+    (todayStaff.length ? todayStaff.map((s) => `• <b>${s}</b>`).join('\n') : '• (Chưa có dữ liệu)') +
+    (todayPhones.length ? `\n📞 Liên hệ: ${todayPhones.map((p) => `${p.name} (${p.phone})`).join(' · ')}` : '') +
+    (todayOff.length ? `\n\n🌴 <b>Nghỉ luân phiên hôm nay:</b> ${todayOff.join(', ')}` : '') +
+    `\n\n📅 <b>Trực ngày mai (${tmrDDMM}):</b> ${tmrStaff.length ? tmrStaff.join(' + ') : 'Chưa có dữ liệu'}\n\n` +
+    `💡 Gõ <code>/homnay</code>, <code>/tuan</code>, <code>/tim [tên/ngày]</code>, <code>/sdt</code> để tra cứu nhanh!`
+  );
 }

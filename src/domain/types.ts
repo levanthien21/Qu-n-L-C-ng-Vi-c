@@ -226,6 +226,12 @@ export interface Settings {
   lastWeeklyReport?: string;
   lastMonthlyReport?: string;
   lastCareReminder?: string;
+  dutySheetUrl?: string;
+  dutyTelegramToken?: string;
+  dutyTelegramChatId?: string;
+  dutyAutoNotify?: boolean;
+  lastDutyMorningNotify?: string;
+  lastDutyEveningNotify?: string;
 }
 
 export interface AppData {
@@ -244,6 +250,10 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramNotifyMeetings: true,
   telegramNotifyReports: true,
   telegramNotifyCare: true,
+  dutySheetUrl: 'https://docs.google.com/spreadsheets/d/1PRvzKQO3BLEkF6zJCwdRbnbOoWUW-P8da11Bo1sjwxE/edit?usp=sharing',
+  dutyTelegramToken: '',
+  dutyTelegramChatId: '',
+  dutyAutoNotify: true,
   geminiApiKey: '',
   geminiModel: 'gemini-3.8-flash',
   dailyPlans: {},

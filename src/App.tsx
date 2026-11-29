@@ -3,6 +3,7 @@ import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import TodayPage from './pages/TodayPage';
 import SchedulePage from './pages/SchedulePage';
+import DutySchedulePage from './pages/DutySchedulePage';
 import CustomerCarePage from './pages/CustomerCarePage';
 import ReportsPage from './pages/ReportsPage';
 import AIAssistantPage from './pages/AIAssistantPage';
@@ -70,6 +71,7 @@ function App() {
         <Route path="/" element={<Layout />}>
           <Route index element={<TodayPage />} />
           <Route path="lich-hop" element={<SchedulePage />} />
+          <Route path="lich-truc" element={<DutySchedulePage />} />
           <Route path="cham-soc" element={<CustomerCarePage />} />
           <Route path="bao-cao" element={<ReportsPage />} />
           <Route path="tro-ly-ai" element={<AIAssistantPage />} />
