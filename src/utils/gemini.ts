@@ -103,8 +103,8 @@ export async function callGemini(params: {
     throw new Error('Chưa nhập Gemini API Key. Vui lòng vào Cài đặt hoặc nhập key ở phía trên.');
   }
 
-  const model = (params.model || 'gemini-2.5-flash').trim();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const primary = (params.model || 'gemini-3.8-flash').trim();
+  const candidates = Array.from(new Set([primary, 'gemini-3.8-flash', 'gemini-flash-latest']));
 
   const contents = params.messages.map((m) => ({
     role: m.role,
@@ -125,21 +125,29 @@ export async function callGemini(params: {
     };
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  let lastErr = 'Không thể kết nối Gemini API.';
+  for (const model of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const errMsg = data?.error?.message || `HTTP ${res.status}`;
-    throw new Error(`Lỗi Gemini API: ${errMsg}`);
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('').trim();
+      if (text) return text;
+      lastErr = 'Gemini không trả về nội dung. Vui lòng thử lại.';
+      continue;
+    }
+
+    lastErr = `Lỗi Gemini API (${model}): ${data?.error?.message || `HTTP ${res.status}`}`;
+    // Only retry fallback models if this model is not found / deprecated
+    if (res.status !== 404) {
+      throw new Error(lastErr);
+    }
   }
 
-  const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('').trim();
-  if (!text) {
-    throw new Error('Gemini không trả về nội dung. Vui lòng thử lại.');
-  }
-  return text;
+  throw new Error(lastErr);
 }

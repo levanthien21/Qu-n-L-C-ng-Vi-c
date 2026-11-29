@@ -142,7 +142,7 @@ export default function ReportsPage() {
 
       const result = await callGemini({
         apiKey: settings.geminiApiKey,
-        model: settings.geminiModel || 'gemini-2.5-flash',
+        model: settings.geminiModel || 'gemini-3.8-flash',
         messages: [{ role: 'user', text: prompt }],
       });
       setReportText(result);

@@ -99,7 +99,7 @@ export default function AIAssistantPage() {
       const apiMessages = nextMessages.slice(1);
       const reply = await callGemini({
         apiKey: settings.geminiApiKey,
-        model: settings.geminiModel || 'gemini-2.5-flash',
+        model: settings.geminiModel || 'gemini-3.8-flash',
         systemInstruction,
         messages: apiMessages,
       });

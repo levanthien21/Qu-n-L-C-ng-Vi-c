@@ -245,7 +245,7 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramNotifyReports: true,
   telegramNotifyCare: true,
   geminiApiKey: '',
-  geminiModel: 'gemini-2.5-flash',
+  geminiModel: 'gemini-3.8-flash',
   dailyPlans: {},
   contactAlertDays: 3,
   staleDays: 5,

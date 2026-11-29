@@ -130,12 +130,13 @@ export default function SettingsPage() {
             <label className="block text-sm font-medium mb-1">Model Gemini</label>
             <select
               className="input !w-auto"
-              value={settings.geminiModel || 'gemini-2.5-flash'}
+              value={settings.geminiModel || 'gemini-3.8-flash'}
               onChange={(e) => update({ geminiModel: e.target.value })}
             >
-              <option value="gemini-2.5-flash">gemini-2.5-flash (Nhanh & Thông minh - Khuyên dùng)</option>
-              <option value="gemini-2.5-pro">gemini-2.5-pro (Phân tích chuyên sâu)</option>
-              <option value="gemini-2.0-flash">gemini-2.0-flash (Nhẹ & Ổn định)</option>
+              <option value="gemini-3.8-flash">gemini-3.8-flash (Mới nhất & Nhanh - Khuyên dùng)</option>
+              <option value="gemini-flash-latest">gemini-flash-latest (Tự động chọn Flash mới nhất)</option>
+              <option value="gemini-3.7-flash">gemini-3.7-flash (Ổn định & Nhanh)</option>
+              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Siêu nhẹ & Tiết kiệm)</option>
             </select>
           </div>
           <div>
@@ -145,7 +146,7 @@ export default function SettingsPage() {
                 try {
                   const reply = await callGemini({
                     apiKey: settings.geminiApiKey,
-                    model: settings.geminiModel || 'gemini-2.5-flash',
+                    model: settings.geminiModel || 'gemini-3.8-flash',
                     messages: [{ role: 'user', text: 'Chào bạn, hãy trả lời ngắn gọn 1 câu xác nhận kết nối thành công.' }],
                   });
                   alert('✅ Kết nối Gemini thành công!\n\n' + reply);

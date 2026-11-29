@@ -116,7 +116,7 @@ Chỉ trả về nội dung tin nhắn để copy gửi ngay, không thêm lời
 
       const text = await callGemini({
         apiKey: settings.geminiApiKey,
-        model: settings.geminiModel || 'gemini-2.5-flash',
+        model: settings.geminiModel || 'gemini-3.8-flash',
         messages: [{ role: 'user', text: prompt }],
       });
       setDraftMsg({ customerName: customer.name, text });
