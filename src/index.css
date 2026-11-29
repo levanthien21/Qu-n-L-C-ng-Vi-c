@@ -361,7 +361,7 @@ html.dark tbody tr:hover {
   animation: toastExit 200ms var(--ease-out) forwards;
 }
 
-.react-datepicker-popper {
+.react-datepicker-popper .react-datepicker {
   transform-origin: top center;
   animation: modalEnter 160ms var(--ease-out) both;
 }
