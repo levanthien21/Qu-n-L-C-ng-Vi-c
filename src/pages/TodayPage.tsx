@@ -344,8 +344,8 @@ export default function TodayPage() {
                           )
                        })()}
                        {isCompletedSection && remainingDays !== null && (
-                          <span className="text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-full border shadow-sm bg-[#15803d] text-white border-[#166534]">
-                             {remainingDays > 0 ? `Sớm ${remainingDays} ngày` : remainingDays < 0 ? `Trễ ${-remainingDays} ngày` : 'Đúng hạn'}
+                          <span className={`text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-full border shadow-sm ${remainingDays < -2 ? 'bg-[#dc2626] text-white border-[#b91c1c]' : 'bg-[#15803d] text-white border-[#166534]'}`}>
+                             {remainingDays > 0 ? `Sớm ${remainingDays} ngày` : remainingDays < -2 ? `Trễ ${-remainingDays} ngày` : 'Đúng hạn'}
                           </span>
                        )}
                      </div>
