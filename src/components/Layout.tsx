@@ -165,8 +165,8 @@ export default function Layout() {
         </button>
       </div>
 
-      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col">
-        <div className="h-20 hidden lg:flex items-center px-5 border-b border-slate-100 dark:border-slate-800">
+      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white/90 backdrop-blur dark:bg-slate-900/90 border-r border-orange-100 dark:border-slate-800 flex flex-col">
+        <div className="h-20 hidden lg:flex items-center px-5 border-b border-orange-100 dark:border-slate-800">
           <Link to="/" className="flex items-center gap-3 group">
             <img
               src="/logo.png?v=2"

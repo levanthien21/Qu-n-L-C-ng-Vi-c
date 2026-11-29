@@ -2,17 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck,
   RefreshCw,
-  Search,
   Phone,
   Copy,
   Check,
   SendHorizontal,
   ExternalLink,
   Bot,
-  CalendarDays,
   Palmtree,
   Clock,
   Settings2,
+  ChevronLeft,
+  ChevronRight,
+  Users,
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import {
@@ -32,26 +33,31 @@ function extractSheetId(url: string): string | null {
   return m ? m[1] : null;
 }
 
-const MEMBER_PALETTE = [
-  { bg: 'bg-orange-50 text-orange-700 border-orange-200/80', dot: 'bg-orange-500' },
-  { bg: 'bg-indigo-50 text-indigo-700 border-indigo-200/80', dot: 'bg-indigo-500' },
-  { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200/80', dot: 'bg-emerald-500' },
-  { bg: 'bg-sky-50 text-sky-700 border-sky-200/80', dot: 'bg-sky-500' },
-  { bg: 'bg-violet-50 text-violet-700 border-violet-200/80', dot: 'bg-violet-500' },
-  { bg: 'bg-rose-50 text-rose-700 border-rose-200/80', dot: 'bg-rose-500' },
-  { bg: 'bg-amber-50 text-amber-800 border-amber-200/80', dot: 'bg-amber-500' },
+const WEEKDAY_FULL: Record<string, string> = {
+  T7: 'Thứ 7',
+  CN: 'Chủ Nhật',
+  T2: 'Thứ 2',
+  T3: 'Thứ 3',
+  T4: 'Thứ 4',
+  T5: 'Thứ 5',
+  T6: 'Thứ 6',
+};
+
+const MEMBER_COLORS = [
+  { pill: 'bg-orange-100 text-orange-800 border-orange-300', dot: 'bg-orange-500' },
+  { pill: 'bg-indigo-100 text-indigo-800 border-indigo-300', dot: 'bg-indigo-500' },
+  { pill: 'bg-emerald-100 text-emerald-800 border-emerald-300', dot: 'bg-emerald-500' },
+  { pill: 'bg-sky-100 text-sky-800 border-sky-300', dot: 'bg-sky-500' },
+  { pill: 'bg-violet-100 text-violet-800 border-violet-300', dot: 'bg-violet-500' },
+  { pill: 'bg-rose-100 text-rose-800 border-rose-300', dot: 'bg-rose-500' },
+  { pill: 'bg-amber-100 text-amber-900 border-amber-300', dot: 'bg-amber-500' },
 ];
 
-function memberStyle(name: string) {
+function memberColor(name: string) {
   const base = normalizeVN(name.split(':')[0]);
-  let hash = 0;
-  for (let i = 0; i < base.length; i++) hash = (hash * 31 + base.charCodeAt(i)) % MEMBER_PALETTE.length;
-  return MEMBER_PALETTE[Math.abs(hash) % MEMBER_PALETTE.length];
-}
-
-function initials(name: string) {
-  const parts = name.split(':')[0].trim().split(/\s+/);
-  return parts.length >= 2 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
+  let h = 0;
+  for (let i = 0; i < base.length; i++) h = (h * 31 + base.charCodeAt(i)) % MEMBER_COLORS.length;
+  return MEMBER_COLORS[Math.abs(h) % MEMBER_COLORS.length];
 }
 
 export default function DutySchedulePage() {
@@ -66,8 +72,8 @@ export default function DutySchedulePage() {
   const [parsed, setParsed] = useState<ParsedDutyData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [query, setQuery] = useState('');
-  const [showAllWeeks, setShowAllWeeks] = useState(false);
+  const [selectedWeekIdx, setSelectedWeekIdx] = useState<number | null>(null);
+  const [selectedMember, setSelectedMember] = useState<string>('ALL');
   const [showConfig, setShowConfig] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
   const [settingWebhook, setSettingWebhook] = useState(false);
@@ -108,45 +114,50 @@ export default function DutySchedulePage() {
     () => (parsed && todayInfo?.duty ? findContactsForStaff(parsed, todayInfo.duty.staff) : []),
     [parsed, todayInfo],
   );
-  const tomorrowContacts = useMemo(
-    () => (parsed && tomorrowInfo?.duty ? findContactsForStaff(parsed, tomorrowInfo.duty.staff) : []),
-    [parsed, tomorrowInfo],
-  );
 
   const currentWeekIdx = useMemo(() => {
-    if (!parsed) return -1;
-    return parsed.weeks.findIndex((w) => w.days.some((d) => d.dateKey === todayKey));
+    if (!parsed) return 0;
+    const idx = parsed.weeks.findIndex((w) => w.days.some((d) => d.dateKey === todayKey));
+    return idx >= 0 ? idx : Math.max(0, parsed.weeks.length - 1);
   }, [parsed, todayKey]);
 
-  const displayedWeeks = useMemo(() => {
-    if (!parsed) return [];
-    if (showAllWeeks || currentWeekIdx < 0) return parsed.weeks;
-    return parsed.weeks.slice(Math.max(0, currentWeekIdx));
-  }, [parsed, showAllWeeks, currentWeekIdx]);
+  const activeWeekIdx = selectedWeekIdx !== null ? selectedWeekIdx : currentWeekIdx;
+  const activeWeek = parsed?.weeks[activeWeekIdx] || null;
 
-  const searchResults = useMemo(() => {
-    if (!parsed || !query.trim()) return null;
-    const q = normalizeVN(query);
-    const matchingShifts = parsed.entries.filter(
-      (e) =>
-        normalizeVN(e.dateKey).includes(q) ||
-        normalizeVN(e.week).includes(q) ||
-        e.staff.some((s) => normalizeVN(s).includes(q)),
+  // All team members for 1-click filter pills
+  const memberList = useMemo(() => {
+    if (!parsed) return [];
+    const set = new Set<string>();
+    parsed.contacts.forEach((c) => set.add(c.name));
+    parsed.entries.slice(-42).forEach((e) => {
+      e.staff.forEach((s) => {
+        const clean = s.split(':')[0].trim();
+        if (clean && clean.length <= 22) set.add(clean);
+      });
+    });
+    return Array.from(set);
+  }, [parsed]);
+
+  // Shifts for selected member (from current week onward)
+  const memberSchedule = useMemo(() => {
+    if (!parsed || selectedMember === 'ALL') return null;
+    const q = normalizeVN(selectedMember);
+    const futureWeeks = parsed.weeks.slice(Math.max(0, currentWeekIdx));
+    const shifts = futureWeeks.flatMap((w) =>
+      w.days
+        .filter((d) => d.staff.some((s) => normalizeVN(s).includes(q)))
+        .map((d) => ({ week: w.week, ...d })),
     );
-    const matchingOffs = parsed.dayOffs.filter(
-      (o) => normalizeVN(o.dateKey).includes(q) || o.staff.some((s) => normalizeVN(s).includes(q)),
-    );
-    const matchingContacts = parsed.contacts.filter(
-      (c) => normalizeVN(c.name).includes(q) || c.phone.includes(q),
-    );
-    return { matchingShifts, matchingOffs, matchingContacts };
-  }, [parsed, query]);
+    const offs = parsed.dayOffs.filter((o) => o.staff.some((s) => normalizeVN(s).includes(q))).slice(-6);
+    const contact = parsed.contacts.find((c) => normalizeVN(c.name).includes(q));
+    return { shifts, offs, contact };
+  }, [parsed, selectedMember, currentWeekIdx]);
 
   const handleSendGroupNow = async () => {
     if (!parsed) return;
     if (!botToken || !groupChatId) {
       setShowConfig(true);
-      alert('Vui lòng nhập Group Chat ID trong mục Cài đặt Nhóm Telegram bên dưới!');
+      alert('Vui lòng nhập Group Chat ID trong mục Cấu hình Nhóm Tele!');
       return;
     }
     const msg = buildDailyDutyTelegramMessage(parsed);
@@ -155,10 +166,7 @@ export default function DutySchedulePage() {
   };
 
   const handleActivateWebhook = async () => {
-    if (!botToken) {
-      alert('Vui lòng nhập Bot Token trước khi kích hoạt!');
-      return;
-    }
+    if (!botToken) return alert('Vui lòng nhập Bot Token trước!');
     const sheetId = extractSheetId(sheetUrl) || '1PRvzKQO3BLEkF6zJCwdRbnbOoWUW-P8da11Bo1sjwxE';
     const webhookUrl = `${window.location.origin}/api/telegram-webhook?token=${encodeURIComponent(botToken)}&sheetId=${encodeURIComponent(sheetId)}`;
     setSettingWebhook(true);
@@ -169,11 +177,8 @@ export default function DutySchedulePage() {
         body: JSON.stringify({ url: webhookUrl }),
       });
       const json = await res.json();
-      if (json.ok) {
-        alert('Kích hoạt Bot & Menu tìm kiếm trong nhóm Telegram thành công!');
-      } else {
-        alert('Lỗi setWebhook: ' + (json.description || 'Unknown'));
-      }
+      if (json.ok) alert('Kích hoạt Bot & Menu tìm kiếm trong nhóm Telegram thành công!');
+      else alert('Lỗi setWebhook: ' + (json.description || 'Unknown'));
     } catch {
       alert('Lỗi kết nối tới Telegram API!');
     } finally {
@@ -183,18 +188,15 @@ export default function DutySchedulePage() {
 
   return (
     <div className="space-y-5 pb-14">
-      {/* Clean Header */}
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-orange-600 border border-orange-200/80">
-              <ShieldCheck size={19} />
-            </span>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <ShieldCheck className="text-orange-500" size={22} />
             Lịch trực Team Support
           </h1>
-          <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
-            <Clock size={12} className="text-slate-400" />
-            {parsed?.shiftInfo || 'Ca tối: 9:00–13:00 & 18:30–22:00 (Từ T2 - CN)'}
+          <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+            <Clock size={12} /> {parsed?.shiftInfo || 'Ca tối: 9:00–13:00 & 18:30–22:00 (Từ T2 - CN)'}
           </p>
         </div>
 
@@ -207,7 +209,7 @@ export default function DutySchedulePage() {
             {loading ? 'Đang tải...' : 'Đồng bộ'}
           </button>
           <button onClick={() => setShowConfig((v) => !v)} className="btn-secondary btn-sm">
-            <Settings2 size={13} /> Cấu hình Nhóm Tele
+            <Settings2 size={13} /> Nhóm Tele
           </button>
           <button onClick={handleSendGroupNow} disabled={!parsed} className="btn-primary btn-sm">
             <SendHorizontal size={13} /> Báo nhóm hôm nay
@@ -216,182 +218,105 @@ export default function DutySchedulePage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-          {error}
-        </div>
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</div>
       )}
 
       {/* Collapsible Telegram Group Config */}
       {showConfig && (
-        <div className="card p-5 border-orange-200/80 space-y-4">
+        <div className="card p-4 space-y-3 border-orange-200">
           <div className="flex items-center justify-between">
-            <div className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Bot size={16} className="text-orange-600" /> Cài đặt Nhóm Telegram & Bot Menu Tìm kiếm
+            <div className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <Bot size={16} className="text-orange-500" /> Cấu hình Nhóm Telegram & Bot Menu
             </div>
-            <button onClick={() => setShowConfig(false)} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
-              Thu gọn
-            </button>
+            <button onClick={() => setShowConfig(false)} className="text-xs text-slate-500 hover:text-slate-800">Đóng</button>
           </div>
-
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="label">Group Chat ID</label>
-              <input
-                type="text"
-                className="input"
-                placeholder="-100..."
-                value={settings.dutyTelegramChatId || ''}
-                onChange={(e) => updateSettings({ dutyTelegramChatId: e.target.value })}
-              />
+              <input type="text" className="input" placeholder="-100..." value={settings.dutyTelegramChatId || ''} onChange={(e) => updateSettings({ dutyTelegramChatId: e.target.value })} />
             </div>
             <div>
               <label className="label">Bot Token nhóm</label>
-              <input
-                type="text"
-                className="input"
-                placeholder="Để trống dùng chung Bot ở Cài đặt"
-                value={settings.dutyTelegramToken || ''}
-                onChange={(e) => updateSettings({ dutyTelegramToken: e.target.value })}
-              />
+              <input type="text" className="input" placeholder="Để trống dùng Bot ở Cài đặt" value={settings.dutyTelegramToken || ''} onChange={(e) => updateSettings({ dutyTelegramToken: e.target.value })} />
             </div>
             <div>
-              <label className="label">Link Google Sheet Lịch trực</label>
-              <input
-                type="text"
-                className="input"
-                value={sheetUrl}
-                onChange={(e) => updateSettings({ dutySheetUrl: e.target.value })}
-              />
+              <label className="label">Link Google Sheet</label>
+              <input type="text" className="input" value={sheetUrl} onChange={(e) => updateSettings({ dutySheetUrl: e.target.value })} />
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.dutyAutoNotify !== false}
-                onChange={(e) => updateSettings({ dutyAutoNotify: e.target.checked })}
-              />
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                Tự động báo lịch trực vào nhóm mỗi ngày (08:00 sáng & 18:00 trước ca tối)
-              </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 dark:text-slate-300">
+              <input type="checkbox" checked={settings.dutyAutoNotify !== false} onChange={(e) => updateSettings({ dutyAutoNotify: e.target.checked })} />
+              Tự động báo lịch trực vào nhóm mỗi ngày (08:00 sáng & 18:00 trước ca tối)
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex gap-2">
               <button onClick={handleActivateWebhook} disabled={settingWebhook} className="btn-primary btn-sm">
-                <Bot size={14} /> {settingWebhook ? 'Đang kích hoạt...' : 'Kích hoạt Bot & Menu'}
+                <Bot size={13} /> {settingWebhook ? 'Đang kích hoạt...' : 'Kích hoạt Bot & Menu'}
               </button>
-              <button onClick={handleSendGroupNow} className="btn-secondary btn-sm">
-                <SendHorizontal size={14} /> Gửi test
-              </button>
+              <button onClick={handleSendGroupNow} className="btn-secondary btn-sm">Gửi test</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Balanced, Refined Today & Tomorrow Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Today Card */}
-        <div className="card p-5 border-l-4 border-l-orange-500 flex flex-col justify-between gap-4">
+      {/* Compact Today & Tomorrow Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="card p-4 border-l-4 border-l-orange-500 space-y-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-500" />
-              </span>
-              <span className="text-xs font-bold uppercase tracking-wider text-orange-600">
-                Trực hôm nay · {todayInfo?.duty?.weekday || ''} {todayKey}
-              </span>
-            </div>
-            {todayInfo?.duty?.week && (
-              <span className="text-xs font-semibold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full">
-                {todayInfo.duty.week}
-              </span>
-            )}
+            <span className="text-xs font-bold uppercase tracking-wide text-orange-600">
+              Hôm nay · {WEEKDAY_FULL[todayInfo?.duty?.weekday || ''] || todayInfo?.duty?.weekday || ''} ({todayKey})
+            </span>
+            {todayInfo?.duty?.week && <span className="text-xs font-semibold text-slate-500">{todayInfo.duty.week}</span>}
           </div>
-
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {todayInfo?.duty?.staff?.length ? (
-              todayInfo.duty.staff.map((s, i) => {
-                const st = memberStyle(s);
-                return (
-                  <div
-                    key={i}
-                    className="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 px-3.5 py-2"
-                  >
-                    <span className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold border ${st.bg}`}>
-                      {initials(s)}
-                    </span>
-                    <span className="text-base font-bold text-slate-900 dark:text-slate-100">{s}</span>
-                  </div>
-                );
-              })
+              todayInfo.duty.staff.map((s, i) => (
+                <span key={i} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-bold ${memberColor(s).pill}`}>
+                  <span className={`h-2 w-2 rounded-full ${memberColor(s).dot}`} /> {s}
+                </span>
+              ))
             ) : (
-              <div className="text-sm text-slate-400">{loading ? 'Đang đồng bộ...' : 'Chưa có dữ liệu hôm nay'}</div>
+              <span className="text-sm text-slate-400">{loading ? 'Đang tải...' : 'Chưa có lịch'}</span>
             )}
           </div>
-
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-1 border-t border-orange-100/80 dark:border-slate-800">
+            <div className="flex flex-wrap gap-3">
               {todayContacts.map((c) => (
-                <span key={c.name} className="inline-flex items-center gap-1 font-medium">
-                  <Phone size={12} className="text-slate-400" />
-                  <span className="text-slate-800 dark:text-slate-200 font-semibold">{c.name}:</span> {c.phone}
+                <span key={c.name} className="inline-flex items-center gap-1">
+                  <Phone size={11} className="text-orange-500" /> <b>{c.name}:</b> {c.phone}
                 </span>
               ))}
             </div>
             {todayInfo?.dayOff?.staff?.length ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2.5 py-0.5 font-semibold">
+              <span className="text-emerald-700 font-semibold flex items-center gap-1">
                 <Palmtree size={12} /> Nghỉ: {todayInfo.dayOff.staff.join(', ')}
               </span>
             ) : null}
           </div>
         </div>
 
-        {/* Tomorrow Card */}
-        <div className="card p-5 border-l-4 border-l-indigo-500 flex flex-col justify-between gap-4">
+        <div className="card p-4 border-l-4 border-l-indigo-500 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
-              <CalendarDays size={14} /> Trực ngày mai · {tomorrowInfo?.duty?.weekday || ''} {tomorrowKey}
+            <span className="text-xs font-bold uppercase tracking-wide text-indigo-600">
+              Ngày mai · {WEEKDAY_FULL[tomorrowInfo?.duty?.weekday || ''] || tomorrowInfo?.duty?.weekday || ''} ({tomorrowKey})
             </span>
-            {tomorrowInfo?.duty?.week && (
-              <span className="text-xs font-semibold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full">
-                {tomorrowInfo.duty.week}
-              </span>
-            )}
+            {tomorrowInfo?.duty?.week && <span className="text-xs font-semibold text-slate-500">{tomorrowInfo.duty.week}</span>}
           </div>
-
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {tomorrowInfo?.duty?.staff?.length ? (
-              tomorrowInfo.duty.staff.map((s, i) => {
-                const st = memberStyle(s);
-                return (
-                  <div
-                    key={i}
-                    className="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 px-3.5 py-2"
-                  >
-                    <span className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold border ${st.bg}`}>
-                      {initials(s)}
-                    </span>
-                    <span className="text-base font-bold text-slate-900 dark:text-slate-100">{s}</span>
-                  </div>
-                );
-              })
+              tomorrowInfo.duty.staff.map((s, i) => (
+                <span key={i} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-bold ${memberColor(s).pill}`}>
+                  <span className={`h-2 w-2 rounded-full ${memberColor(s).dot}`} /> {s}
+                </span>
+              ))
             ) : (
-              <div className="text-sm text-slate-400">Chưa có dữ liệu ngày mai</div>
+              <span className="text-sm text-slate-400">Chưa có lịch</span>
             )}
           </div>
-
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-400">
-              {tomorrowContacts.map((c) => (
-                <span key={c.name} className="inline-flex items-center gap-1 font-medium">
-                  <Phone size={12} className="text-slate-400" />
-                  <span className="text-slate-800 dark:text-slate-200 font-semibold">{c.name}:</span> {c.phone}
-                </span>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-1 border-t border-orange-100/80 dark:border-slate-800">
+            <span className="text-slate-500">Chuẩn bị ca trực ngày mai</span>
             {tomorrowInfo?.dayOff?.staff?.length ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 px-2.5 py-0.5 font-semibold">
+              <span className="text-amber-700 font-semibold flex items-center gap-1">
                 <Palmtree size={12} /> Nghỉ: {tomorrowInfo.dayOff.staff.join(', ')}
               </span>
             ) : (
@@ -401,181 +326,231 @@ export default function DutySchedulePage() {
         </div>
       </div>
 
-      {/* Search & Weekly Schedule Combined */}
-      <div className="card overflow-hidden">
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[260px] max-w-md">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              className="input pl-9 py-1.5 text-sm"
-              placeholder="Tìm theo tên thành viên hoặc ngày (VD: Văn Thiện, 02/12)..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-medium text-slate-500">Hiển thị {displayedWeeks.length} tuần</span>
+      {/* 1-Click Member Filter Pills */}
+      <div className="card p-3.5 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5 mr-1">
+          <Users size={14} className="text-orange-500" /> Lọc theo thành viên:
+        </span>
+        <button
+          onClick={() => setSelectedMember('ALL')}
+          className={`px-3 py-1 rounded-full text-xs font-bold border transition-all ${
+            selectedMember === 'ALL'
+              ? 'bg-orange-500 text-white border-orange-500 shadow-sm'
+              : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-orange-200 hover:bg-orange-50'
+          }`}
+        >
+          Tất cả (Xem theo tuần)
+        </button>
+        {memberList.map((name) => {
+          const active = selectedMember === name;
+          return (
             <button
-              onClick={() => setShowAllWeeks((v) => !v)}
-              className="text-xs font-semibold text-orange-600 hover:text-orange-700 hover:underline"
+              key={name}
+              onClick={() => setSelectedMember(active ? 'ALL' : name)}
+              className={`px-3 py-1 rounded-full text-xs font-bold border transition-all ${
+                active
+                  ? 'bg-orange-500 text-white border-orange-500 shadow-sm'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 hover:border-orange-300 hover:bg-orange-50'
+              }`}
             >
-              {showAllWeeks ? 'Chỉ xem từ tuần này' : 'Xem tất cả các tuần'}
+              {name}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Mode 1: Filtered Member Upcoming Shifts */}
+      {selectedMember !== 'ALL' && memberSchedule ? (
+        <div className="card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-orange-100 dark:border-slate-800">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Lịch trực sắp tới của {selectedMember} ({memberSchedule.shifts.length} ca)
+              </h2>
+              {memberSchedule.contact && (
+                <p className="text-xs text-slate-500 mt-0.5">SĐT liên hệ: <b>{memberSchedule.contact.phone}</b></p>
+              )}
+            </div>
+            <button onClick={() => setSelectedMember('ALL')} className="btn-secondary btn-sm">
+              Quay lại xem cả tuần
             </button>
           </div>
-        </div>
 
-        {/* Live Search Result Strip */}
-        {searchResults && (
-          <div className="p-4 bg-slate-50/90 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-700 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                Kết quả tìm kiếm: "{query}" ({searchResults.matchingShifts.length} ca trực)
-              </span>
-              {searchResults.matchingContacts.map((c) => (
-                <span key={c.name} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 px-2.5 py-1 rounded-lg">
-                  <Phone size={12} className="text-orange-500" /> {c.name}: {c.phone}
-                </span>
-              ))}
-            </div>
-
-            {searchResults.matchingShifts.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                {searchResults.matchingShifts.slice(-12).map((s, idx) => (
-                  <div key={idx} className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 px-3 py-2 text-xs">
-                    <div className="font-bold text-slate-900 dark:text-slate-100">{s.weekday} · {s.dateKey}</div>
-                    <div className="text-[11px] text-slate-500 mb-1">{s.week}</div>
-                    <div className="font-semibold text-orange-600">{s.staff.join(', ')}</div>
+          {memberSchedule.shifts.length === 0 ? (
+            <div className="py-8 text-center text-sm text-slate-400">Không có ca trực nào từ tuần này trở đi.</div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {memberSchedule.shifts.map((s, idx) => {
+                const isToday = s.dateKey === todayKey;
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-xl border p-3.5 ${
+                      isToday ? 'border-orange-400 bg-orange-50/70' : 'border-slate-200 bg-white dark:bg-slate-800/60 dark:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                        {WEEKDAY_FULL[s.weekday] || s.weekday} · {s.dateKey}
+                      </span>
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${isToday ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                        {isToday ? 'Hôm nay' : s.week}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {s.staff.map((st, i) => (
+                        <span key={i} className={`text-xs font-bold px-2.5 py-1 rounded-lg border ${memberColor(st).pill}`}>
+                          {st}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-xs text-slate-500">Không tìm thấy ca trực nào khớp.</div>
-            )}
+                );
+              })}
+            </div>
+          )}
 
-            {searchResults.matchingOffs.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] font-bold text-emerald-700">Lịch nghỉ:</span>
-                {searchResults.matchingOffs.slice(-6).map((o, i) => (
-                  <span key={i} className="text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md">
-                    {o.weekday} {o.dateKey}: {o.staff.join(', ')}
+          {memberSchedule.offs.length > 0 && (
+            <div className="pt-3 border-t border-orange-100 dark:border-slate-800">
+              <div className="text-xs font-bold text-emerald-700 mb-2 flex items-center gap-1.5">
+                <Palmtree size={14} /> Lịch nghỉ luân phiên gần nhất của {selectedMember}:
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {memberSchedule.offs.map((o, i) => (
+                  <span key={i} className="text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-lg">
+                    {WEEKDAY_FULL[o.weekday] || o.weekday} {o.dateKey} ({o.week})
                   </span>
                 ))}
               </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* Mode 2: Easy-to-read 7-Day Card Grid with Week Switcher */
+        <div className="card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                disabled={!parsed || activeWeekIdx <= 0}
+                onClick={() => setSelectedWeekIdx(Math.max(0, activeWeekIdx - 1))}
+                className="btn-secondary btn-sm"
+              >
+                <ChevronLeft size={15} /> Tuần trước
+              </button>
+              <div className="px-3 py-1 rounded-xl bg-orange-50 border border-orange-200 text-center">
+                <span className="font-bold text-sm text-orange-700">{activeWeek?.week || '...'}</span>
+                {activeWeek?.weekRange && (
+                  <span className="text-xs font-medium text-slate-600 ml-2">({activeWeek.weekRange})</span>
+                )}
+              </div>
+              <button
+                disabled={!parsed || activeWeekIdx >= parsed.weeks.length - 1}
+                onClick={() => parsed && setSelectedWeekIdx(Math.min(parsed.weeks.length - 1, activeWeekIdx + 1))}
+                className="btn-secondary btn-sm"
+              >
+                Tuần sau <ChevronRight size={15} />
+              </button>
+            </div>
+
+            {activeWeekIdx !== currentWeekIdx && (
+              <button onClick={() => setSelectedWeekIdx(currentWeekIdx)} className="text-xs font-bold text-orange-600 hover:underline">
+                Quay về tuần hiện tại
+              </button>
             )}
           </div>
-        )}
 
-        {/* Crisp Modern Weekly Grid */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
-              <tr>
-                <th className="py-3 px-4 border-b border-slate-200/80 dark:border-slate-700 whitespace-nowrap">Tuần</th>
-                {['Thứ 7', 'Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'].map((d) => (
-                  <th key={d} className="py-3 px-3 border-b border-slate-200/80 dark:border-slate-700 min-w-[125px]">{d}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {displayedWeeks.map((w) => {
-                const isThisWeek = w.days.some((d) => d.dateKey === todayKey);
+          {activeWeek ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+              {activeWeek.days.map((d, idx) => {
+                const isToday = d.dateKey === todayKey;
+                const dayOff = parsed?.dayOffs.find((o) => o.dateKey === d.dateKey);
                 return (
-                  <tr key={w.week} className={isThisWeek ? 'bg-orange-50/30 dark:bg-orange-950/10' : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'}>
-                    <td className="py-3 px-4 align-top whitespace-nowrap border-r border-slate-100 dark:border-slate-800">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`font-bold text-[13px] ${isThisWeek ? 'text-orange-600' : 'text-slate-800 dark:text-slate-200'}`}>
-                          {w.week}
-                        </span>
-                        {isThisWeek && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">Hiện tại</span>
+                  <div
+                    key={idx}
+                    className={`rounded-2xl border p-3.5 flex flex-col justify-between gap-3 transition-all ${
+                      isToday
+                        ? 'border-orange-500 bg-orange-50/80 ring-2 ring-orange-400/40 shadow-md shadow-orange-500/10'
+                        : 'border-slate-200/90 bg-white dark:bg-slate-800/70 dark:border-slate-700 hover:border-orange-300'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1 mb-2.5">
+                        <div>
+                          <div className={`text-xs font-bold uppercase ${isToday ? 'text-orange-600' : 'text-slate-500'}`}>
+                            {WEEKDAY_FULL[d.weekday] || d.weekday}
+                          </div>
+                          <div className="text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
+                            {d.dateKey || '—'}
+                          </div>
+                        </div>
+                        {isToday && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500 text-white">
+                            Hôm nay
+                          </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">{w.weekRange}</div>
-                    </td>
-                    {w.days.map((d, i) => {
-                      const isToday = d.dateKey === todayKey;
-                      return (
-                        <td
-                          key={i}
-                          className={`p-2.5 align-top border-r border-slate-100/80 dark:border-slate-800/80 ${
-                            isToday ? 'bg-orange-50/90 dark:bg-orange-950/30 ring-2 ring-inset ring-orange-400/80' : ''
-                          }`}
-                        >
-                          {d.dateKey ? (
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between">
-                                <span className={`text-[11px] font-bold ${isToday ? 'text-orange-600' : 'text-slate-400'}`}>
-                                  {d.dateKey}
-                                </span>
-                                {isToday && (
-                                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-orange-600 text-white">
-                                    Hôm nay
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex flex-col gap-1">
-                                {d.staff.map((st, idx) => {
-                                  const sty = memberStyle(st);
-                                  return (
-                                    <span
-                                      key={idx}
-                                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11.5px] font-semibold ${sty.bg}`}
-                                    >
-                                      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${sty.dot}`} />
-                                      <span className="truncate">{st}</span>
-                                    </span>
-                                  );
-                                })}
-                              </div>
+
+                      <div className="space-y-1.5">
+                        {d.staff.length > 0 ? (
+                          d.staff.map((st, i) => (
+                            <div
+                              key={i}
+                              className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold flex items-center gap-1.5 ${memberColor(st).pill}`}
+                            >
+                              <span className={`h-2 w-2 rounded-full shrink-0 ${memberColor(st).dot}`} />
+                              <span>{st}</span>
                             </div>
-                          ) : (
-                            <span className="text-slate-300">—</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
+                          ))
+                        ) : (
+                          <div className="text-xs text-slate-400 italic">Trống</div>
+                        )}
+                      </div>
+                    </div>
+
+                    {dayOff && dayOff.staff.length > 0 && (
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-700 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-start gap-1">
+                        <Palmtree size={12} className="shrink-0 mt-0.5" />
+                        <span>Nghỉ: {dayOff.staff.join(', ')}</span>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          ) : (
+            <div className="py-10 text-center text-sm text-slate-400">
+              {loading ? 'Đang đồng bộ lịch trực...' : 'Chưa có dữ liệu lịch trực.'}
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
-      {/* Compact Team Contacts Strip */}
+      {/* Team Phone Directory */}
       <div className="card p-4">
         <div className="section-title">Danh bạ Team Support</div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {(parsed?.contacts || []).map((c) => {
-            const st = memberStyle(c.name);
-            return (
-              <div
-                key={c.name}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/50 dark:bg-slate-800/50 dark:border-slate-700 px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`h-2 w-2 rounded-full shrink-0 ${st.dot}`} />
-                    <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">{c.name}</span>
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-500 mt-0.5 pl-3.5">{c.phone}</div>
-                </div>
-                <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(c.phone);
-                    setCopiedPhone(c.phone);
-                    setTimeout(() => setCopiedPhone(null), 1500);
-                  }}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-white transition-colors shrink-0"
-                  title="Copy SĐT"
-                >
-                  {copiedPhone === c.phone ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-                </button>
+          {(parsed?.contacts || []).map((c) => (
+            <div
+              key={c.name}
+              className="flex items-center justify-between gap-2 rounded-xl border border-orange-100 bg-white dark:bg-slate-800/60 dark:border-slate-700 px-3 py-2 shadow-sm"
+            >
+              <div className="min-w-0">
+                <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">{c.name}</div>
+                <div className="text-[11px] font-semibold text-orange-600 mt-0.5">{c.phone}</div>
               </div>
-            );
-          })}
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(c.phone);
+                  setCopiedPhone(c.phone);
+                  setTimeout(() => setCopiedPhone(null), 1500);
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50 transition-colors shrink-0"
+                title="Copy SĐT"
+              >
+                {copiedPhone === c.phone ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+              </button>
+            </div>
+          ))}
         </div>
       </div>
     </div>
