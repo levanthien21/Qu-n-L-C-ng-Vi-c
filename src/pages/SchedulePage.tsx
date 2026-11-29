@@ -59,7 +59,7 @@ export default function SchedulePage() {
   const [type, setType] = useState('kickoff');
   const [date, setDate] = useState<Date | null>(null);
   const [note, setNote] = useState('');
-  const [tab, setTab] = useState<'upcoming' | 'today' | 'overdue' | 'done'>('upcoming');
+  const [tab, setTab] = useState<'upcoming' | 'today' | 'overdue' | 'done' | 'sheet'>('upcoming');
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editDate, setEditDate] = useState<Date | null>(null);
   const [editNote, setEditNote] = useState('');
@@ -87,11 +87,13 @@ export default function SchedulePage() {
   const nowHour = new Date().getHours();
 
   const stats = useMemo(() => {
-    const upcoming = allMeetings.filter((m) => !m.done && new Date(m.date).getTime() >= nowMs - 3600000);
-    const today = allMeetings.filter((m) => !m.done && m.date.startsWith(todayKey));
-    const overdue = allMeetings.filter((m) => !m.done && new Date(m.date).getTime() < nowMs - 3600000);
-    const done = allMeetings.filter((m) => m.done).reverse();
-    return { upcoming, today, overdue, done };
+    const manual = allMeetings.filter((m) => !m.autoFromSheet || m.userEdited);
+    const sheet = allMeetings.filter((m) => m.autoFromSheet && !m.userEdited && !m.done);
+    const upcoming = manual.filter((m) => !m.done && new Date(m.date).getTime() >= nowMs - 3600000);
+    const today = manual.filter((m) => !m.done && m.date.startsWith(todayKey));
+    const overdue = manual.filter((m) => !m.done && new Date(m.date).getTime() < nowMs - 3600000);
+    const done = manual.filter((m) => m.done).reverse();
+    return { upcoming, today, overdue, done, sheet };
   }, [allMeetings, nowMs, todayKey]);
 
   const list = stats[tab];
@@ -245,21 +247,22 @@ export default function SchedulePage() {
         <p className="page-sub">Đặt lịch hẹn với khách hàng và tự động nhắc Telegram trước 30 phút, 10 phút và đúng giờ</p>
       </div>
 
-      {/* Clean Stat Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Clean Stat Strip — separated Manual vs Auto-from-Sheet */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {[
-          { key: 'today', label: 'Hôm nay', value: stats.today.length, color: 'text-[var(--accent)]' },
-          { key: 'upcoming', label: 'Sắp tới', value: stats.upcoming.length, color: 'text-[var(--text-primary)]' },
+          { key: 'today', label: 'Hôm nay (Tự đặt)', value: stats.today.length, color: 'text-[var(--accent)]' },
+          { key: 'upcoming', label: 'Sắp tới (Tự đặt)', value: stats.upcoming.length, color: 'text-[var(--text-primary)]' },
           { key: 'overdue', label: 'Quá hạn chưa tick', value: stats.overdue.length, color: stats.overdue.length ? 'text-[#dc2626]' : 'text-[var(--text-primary)]' },
           { key: 'done', label: 'Đã hoàn thành', value: stats.done.length, color: 'text-[#15803d]' },
+          { key: 'sheet', label: 'Tự động từ Sheet', value: stats.sheet.length, color: 'text-[#1d4ed8]' },
         ].map((item) => (
           <button
             key={item.key}
             onClick={() => setTab(item.key as any)}
-            className={`card p-4 text-left ${tab === item.key ? 'border-[var(--accent)]' : ''}`}
+            className={`card p-4 text-left transition-all ${tab === item.key ? 'border-2 border-[var(--accent)] ring-2 ring-[var(--accent-ring)]' : ''}`}
           >
-            <div className="text-xs font-medium text-[var(--text-secondary)]">{item.label}</div>
-            <div className={`mt-1.5 text-2xl font-medium tabular-nums ${item.color}`}>{item.value}</div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">{item.label}</div>
+            <div className={`mt-1.5 text-2xl font-bold tabular-nums ${item.color}`}>{item.value}</div>
           </button>
         ))}
       </div>
@@ -369,12 +372,20 @@ export default function SchedulePage() {
 
       {/* Meetings List */}
       <div className="card p-5 space-y-3">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-          {tab === 'today' && `Lịch họp hôm nay (${list.length})`}
-          {tab === 'upcoming' && `Tất cả lịch sắp tới (${list.length})`}
-          {tab === 'overdue' && `Lịch quá hạn chưa hoàn thành (${list.length})`}
-          {tab === 'done' && `Lịch sử đã hoàn thành (${list.length})`}
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[var(--text-primary)]">
+            {tab === 'today' && `Lịch tôi tự đặt hôm nay (${list.length})`}
+            {tab === 'upcoming' && `Tất cả lịch tôi tự đặt sắp tới (${list.length})`}
+            {tab === 'overdue' && `Lịch quá hạn chưa hoàn thành (${list.length})`}
+            {tab === 'done' && `Lịch sử đã hoàn thành (${list.length})`}
+            {tab === 'sheet' && `Lịch gợi ý tự động từ Timeline Sheet (${list.length})`}
+          </h3>
+          {tab === 'sheet' && (
+            <span className="text-xs text-[var(--text-muted)]">
+              Bấm icon bút ✏️ để chốt giờ họp cụ thể — lịch sẽ tự chuyển sang mục Lịch tự đặt
+            </span>
+          )}
+        </div>
 
         {list.length === 0 ? (
           <div className="py-10 text-center text-sm text-[var(--text-muted)]">

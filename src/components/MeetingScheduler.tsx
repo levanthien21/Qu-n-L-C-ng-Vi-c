@@ -82,8 +82,10 @@ export function MeetingScheduler({ customer }: { customer: Customer }) {
   };
 
   const sorted = [...meetings].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  const upcoming = sorted.filter((m) => !m.done && new Date(m.date).getTime() >= Date.now() - 3600000);
-  const history = sorted.filter((m) => !upcoming.includes(m)).reverse();
+  const allUpcoming = sorted.filter((m) => !m.done && new Date(m.date).getTime() >= Date.now() - 3600000);
+  const upcoming = allUpcoming.filter((m) => !m.autoFromSheet || m.userEdited);
+  const sheetUpcoming = allUpcoming.filter((m) => m.autoFromSheet && !m.userEdited);
+  const history = sorted.filter((m) => !allUpcoming.includes(m)).reverse();
 
   const Row = ({ m, past }: { m: (typeof meetings)[number]; past?: boolean }) => {
     const t = typeOf(m.type);
@@ -273,11 +275,22 @@ export function MeetingScheduler({ customer }: { customer: Customer }) {
           )}
           {upcoming.length === 0 && (
             <div className="rounded-xl border border-dashed border-orange-200 p-4 text-center text-sm italic text-slate-500">
-              Chưa có lịch hẹn sắp tới. Hãy tạo lịch ngay phía trên!
+              Chưa có lịch hẹn tự đặt sắp tới. Hãy tạo lịch ngay phía trên!
             </div>
           )}
           {upcoming.map((m) => <Row key={m.id} m={m} />)}
         </div>
+
+        {sheetUpcoming.length > 0 && (
+          <details className="rounded-xl border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900/50 dark:bg-blue-950/20">
+            <summary className="cursor-pointer text-xs font-bold text-blue-700 dark:text-blue-300">
+              Lịch tự động từ Timeline Sheet ({sheetUpcoming.length}) — bấm ✏️ để chốt giờ họp
+            </summary>
+            <div className="mt-2.5 space-y-2">
+              {sheetUpcoming.map((m) => <Row key={m.id} m={m} />)}
+            </div>
+          </details>
+        )}
 
         {history.length > 0 && (
           <details className="group">

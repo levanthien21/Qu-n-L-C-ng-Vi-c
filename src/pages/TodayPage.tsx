@@ -302,7 +302,7 @@ export default function TodayPage() {
                   {(() => {
                     const nowTime = new Date().getTime();
                     const upcomingMeetings = (c.meetingNotes || [])
-                       .filter(m => !m.done && new Date(m.date).getTime() >= nowTime - (12 * 3600000))
+                       .filter(m => !m.done && (!m.autoFromSheet || m.userEdited) && new Date(m.date).getTime() >= nowTime - (12 * 3600000))
                        .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
                     const nextMeeting = upcomingMeetings[0];
                     if (!nextMeeting) return null;
