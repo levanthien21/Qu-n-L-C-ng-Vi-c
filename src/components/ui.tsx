@@ -7,31 +7,31 @@ import type { CustomerStatusKey } from '../domain/types';
 export type Tone = 'red' | 'yellow' | 'green' | 'blue' | 'gray' | 'purple' | 'orange' | 'slate' | 'dark-green' | 'dark-yellow' | 'dark-blue';
 
 const TONE: Record<Tone, string> = {
-  red: 'bg-[#fef2f2] text-[#b91c1c] ring-[#dc2626]/20 dark:bg-[#2a1515] dark:text-[#fca5a5] dark:ring-[#ef4444]/25',
-  yellow: 'bg-[#fefce8] text-[#a16207] ring-[#ca8a04]/20 dark:bg-[#292312] dark:text-[#fde047] dark:ring-[#eab308]/25',
-  green: 'bg-[#f0fdf4] text-[#15803d] ring-[#16a34a]/20 dark:bg-[#13261a] dark:text-[#86efac] dark:ring-[#22c55e]/25',
-  blue: 'bg-[#f0f9ff] text-[#0369a1] ring-[#0284c7]/20 dark:bg-[#12222d] dark:text-[#7dd3fc] dark:ring-[#0ea5e9]/25',
-  gray: 'bg-[#efe9df] text-[#5e554a] ring-[#1f1b16]/10 dark:bg-[#262421] dark:text-[#aaa398] dark:ring-[#efe9de]/10',
-  purple: 'bg-[#f5f3ff] text-[#6d28d9] ring-[#7c3aed]/20 dark:bg-[#211a30] dark:text-[#c4b5fd] dark:ring-[#8b5cf6]/25',
-  orange: 'bg-[#fff7ed] text-[#c2410c] ring-[#d9531e]/25 dark:bg-[#2b1a12] dark:text-[#fdba74] dark:ring-[#f97316]/25',
-  slate: 'bg-[#efe9df] text-[#5e554a] ring-[#1f1b16]/10 dark:bg-[#262421] dark:text-[#aaa398] dark:ring-[#efe9de]/10',
-  'dark-green': 'bg-[#f0fdf4] text-[#15803d] ring-[#16a34a]/25 dark:bg-[#13261a] dark:text-[#86efac] dark:ring-[#22c55e]/25',
-  'dark-yellow': 'bg-[#fefce8] text-[#a16207] ring-[#ca8a04]/25 dark:bg-[#292312] dark:text-[#fde047] dark:ring-[#eab308]/25',
-  'dark-blue': 'bg-[#eff6ff] text-[#1d4ed8] ring-[#2563eb]/25 dark:bg-[#141f33] dark:text-[#93c5fd] dark:ring-[#3b82f6]/25',
+  red: 'bg-[#fee2e2] text-[#b91c1c] ring-[#ef4444]/30 dark:bg-[#35151a] dark:text-[#fca5a5] dark:ring-[#ef4444]/35',
+  yellow: 'bg-[#fef3c7] text-[#b45309] ring-[#f59e0b]/35 dark:bg-[#332710] dark:text-[#fcd34d] dark:ring-[#f59e0b]/35',
+  green: 'bg-[#d1fae5] text-[#047857] ring-[#10b981]/35 dark:bg-[#0f2d22] dark:text-[#6ee7b7] dark:ring-[#10b981]/35',
+  blue: 'bg-[#dbeafe] text-[#1d4ed8] ring-[#3b82f6]/35 dark:bg-[#132542] dark:text-[#93c5fd] dark:ring-[#3b82f6]/35',
+  gray: 'bg-[#e2e8f0] text-[#334155] ring-[#64748b]/25 dark:bg-[#1e293b] dark:text-[#cbd5e1] dark:ring-[#64748b]/30',
+  purple: 'bg-[#ede9fe] text-[#6d28d9] ring-[#8b5cf6]/35 dark:bg-[#23183b] dark:text-[#c4b5fd] dark:ring-[#8b5cf6]/35',
+  orange: 'bg-[#ffedd5] text-[#c2410c] ring-[#f97316]/35 dark:bg-[#351b10] dark:text-[#fdba74] dark:ring-[#f97316]/35',
+  slate: 'bg-[#e2e8f0] text-[#334155] ring-[#64748b]/25 dark:bg-[#1e293b] dark:text-[#cbd5e1] dark:ring-[#64748b]/30',
+  'dark-green': 'bg-[#059669] text-white ring-[#047857] dark:bg-[#10b981] dark:text-[#042f2e] dark:ring-[#34d399]',
+  'dark-yellow': 'bg-[#d97706] text-white ring-[#b45309] dark:bg-[#f59e0b] dark:text-[#291704] dark:ring-[#fbbf24]',
+  'dark-blue': 'bg-[#2563eb] text-white ring-[#1d4ed8] dark:bg-[#3b82f6] dark:text-white dark:ring-[#60a5fa]',
 };
 
 const DOT: Record<Tone, string> = {
   red: 'bg-[#dc2626]',
-  yellow: 'bg-[#ca8a04]',
-  green: 'bg-[#16a34a]',
-  blue: 'bg-[#0284c7]',
-  gray: 'bg-[#7b7266]',
+  yellow: 'bg-[#d97706]',
+  green: 'bg-[#059669]',
+  blue: 'bg-[#2563eb]',
+  gray: 'bg-[#64748b]',
   purple: 'bg-[#7c3aed]',
-  orange: 'bg-[#d9531e]',
-  slate: 'bg-[#7b7266]',
-  'dark-green': 'bg-[#16a34a]',
-  'dark-yellow': 'bg-[#ca8a04]',
-  'dark-blue': 'bg-[#2563eb]',
+  orange: 'bg-[#f95716]',
+  slate: 'bg-[#64748b]',
+  'dark-green': 'bg-white',
+  'dark-yellow': 'bg-white',
+  'dark-blue': 'bg-white',
 };
 
 export function Badge({ tone = 'slate', children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
@@ -59,20 +59,20 @@ export function CustomerStatusBadge({ status }: { status: CustomerStatusKey }) {
 
 export function ProgressBar({ percent, tone }: { percent: number; tone?: 'indigo' | 'green' | 'red' }) {
   const pct = Math.min(100, Math.max(0, percent));
-  let barColor = 'bg-[#7b7266]';
+  let barColor = 'bg-[#64748b]';
   if (tone === 'red') {
     barColor = 'bg-[#dc2626]';
   } else if (tone === 'green' || pct >= 100) {
-    barColor = 'bg-[#16a34a]';
+    barColor = 'bg-[#059669]';
   } else if (pct >= 76) {
     barColor = 'bg-[#2563eb]';
   } else if (pct >= 51) {
-    barColor = 'bg-[#d9531e]';
+    barColor = 'bg-[#f95716]';
   } else if (pct >= 26) {
-    barColor = 'bg-[#ca8a04]';
+    barColor = 'bg-[#d97706]';
   }
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-[#efe9df] dark:bg-[#262421]">
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#e2e8f0] dark:bg-[#1e293b]">
       <div
         className={`h-full rounded-full transition-[width] duration-300 ease-out ${barColor}`}
         style={{ width: `${pct}%` }}

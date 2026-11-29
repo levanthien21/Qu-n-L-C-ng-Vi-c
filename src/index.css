@@ -4,31 +4,33 @@
 @tailwind utilities;
 
 :root {
-  --bg-page: #f7f4ee;
-  --bg-card: #fdfbf7;
-  --bg-raised: #efe9df;
-  --border-hairline: rgba(31, 27, 22, 0.09);
-  --border-strong: rgba(31, 27, 22, 0.16);
-  --text-primary: #1f1b16;
-  --text-secondary: #5e554a;
-  --text-muted: #7b7266;
-  --accent: #d9531e;
-  --accent-hover: #bd4314;
-  --accent-soft: rgba(217, 83, 30, 0.1);
+  --bg-page: #eef2f7;
+  --bg-card: #ffffff;
+  --bg-raised: #f1f5f9;
+  --bg-sidebar: #0f172a;
+  --border-hairline: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent: #f95716;
+  --accent-hover: #ea480a;
+  --accent-soft: rgba(249, 87, 22, 0.12);
 }
 
 html.dark {
-  --bg-page: #161513;
-  --bg-card: #1c1a18;
-  --bg-raised: #262421;
-  --border-hairline: rgba(239, 233, 222, 0.09);
-  --border-strong: rgba(239, 233, 222, 0.16);
-  --text-primary: #efe9de;
-  --text-secondary: #aaa398;
-  --text-muted: #8a847a;
-  --accent: #e86b35;
-  --accent-hover: #d9531e;
-  --accent-soft: rgba(232, 107, 53, 0.14);
+  --bg-page: #0b0e14;
+  --bg-card: #121722;
+  --bg-raised: #1b2232;
+  --bg-sidebar: #070a10;
+  --border-hairline: rgba(226, 232, 240, 0.1);
+  --border-strong: rgba(226, 232, 240, 0.18);
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent: #ff6424;
+  --accent-hover: #f95716;
+  --accent-soft: rgba(255, 100, 36, 0.16);
 }
 
 @layer base {
@@ -58,11 +60,11 @@ html.dark {
     height: 8px;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: rgba(31, 27, 22, 0.18);
+    background-color: rgba(15, 23, 42, 0.2);
     border-radius: 9999px;
   }
   html.dark ::-webkit-scrollbar-thumb {
-    background-color: rgba(239, 233, 222, 0.18);
+    background-color: rgba(226, 232, 240, 0.2);
   }
   ::-webkit-scrollbar-track {
     background: transparent;
@@ -74,8 +76,11 @@ html.dark {
     background-color: var(--bg-card);
     border: 1px solid var(--border-hairline);
     border-radius: 12px;
-    box-shadow: 0 1px 2px rgba(31, 27, 22, 0.04);
-    transition: border-color 160ms ease, background-color 160ms ease;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.045);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .card:hover {
+    border-color: var(--border-strong);
   }
   .input {
     width: 100%;
@@ -123,6 +128,7 @@ html.dark {
     @apply btn;
     background-color: var(--accent);
     color: #ffffff;
+    box-shadow: 0 1px 2px rgba(249, 87, 22, 0.25);
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--accent-hover);
@@ -135,6 +141,7 @@ html.dark {
   }
   .btn-secondary:hover:not(:disabled) {
     background-color: var(--bg-raised);
+    border-color: rgba(15, 23, 42, 0.28);
   }
   .btn-danger {
     @apply btn;
@@ -187,13 +194,13 @@ tbody tr {
   transition: background-color 120ms ease;
 }
 tbody tr:hover {
-  background-color: rgba(31, 27, 22, 0.025);
+  background-color: rgba(37, 99, 235, 0.035);
 }
 html.dark tbody tr:hover {
-  background-color: rgba(239, 233, 222, 0.03);
+  background-color: rgba(59, 130, 246, 0.06);
 }
 
-/* DatePicker — Warm Neutral theme */
+/* DatePicker — Ink Tech theme */
 .react-datepicker-wrapper {
   width: 100%;
 }
@@ -206,7 +213,7 @@ html.dark tbody tr:hover {
   color: var(--text-primary) !important;
   font-family: 'Instrument Sans', sans-serif !important;
   border-radius: 12px !important;
-  box-shadow: 0 10px 28px rgba(31, 27, 22, 0.12) !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
 }
 .react-datepicker__header {
   background-color: var(--bg-raised) !important;

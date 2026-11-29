@@ -38,11 +38,11 @@ function ThemeToggle() {
   const label = theme === 'light' ? 'Sáng' : theme === 'dark' ? 'Tối' : 'Theo máy';
   return (
     <button
-      className="btn-ghost btn-sm w-full justify-start text-[var(--text-secondary)]"
+      className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
       onClick={() => update({ theme: next })}
       title="Đổi giao diện sáng/tối"
     >
-      <Icon size={16} strokeWidth={1.5} />
+      <Icon size={16} strokeWidth={1.5} className="text-slate-400" />
       <span>Giao diện: {label}</span>
     </button>
   );
@@ -143,8 +143,8 @@ export default function Layout() {
         className={({ isActive }) =>
           `relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-[14px] transition-colors duration-150 ${
             isActive
-              ? 'bg-[var(--bg-raised)] font-medium text-[var(--text-primary)]'
-              : 'font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)]'
+              ? 'bg-white/15 font-medium text-white'
+              : 'font-normal text-slate-300 hover:bg-white/10 hover:text-white'
           }`
         }
         onClick={() => {
@@ -159,7 +159,7 @@ export default function Layout() {
             <Icon
               size={16}
               strokeWidth={1.5}
-              className={isActive ? 'text-[var(--accent)] shrink-0' : 'text-[var(--text-muted)] shrink-0'}
+              className={isActive ? 'text-[var(--accent)] shrink-0' : 'text-slate-400 shrink-0'}
             />
             <span className="truncate">{label}</span>
           </>
@@ -171,28 +171,28 @@ export default function Layout() {
   return (
     <div className="flex h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
       {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[var(--bg-card)] border-b border-[var(--border-hairline)] flex items-center justify-between px-4 z-50">
+      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[var(--bg-sidebar)] border-b border-white/10 flex items-center justify-between px-4 z-50">
         <Link to="/" className="flex items-center gap-2.5">
-          <img src="/logo.png?v=2" alt="Logo" className="h-8 w-8 rounded-lg object-contain bg-white border border-[var(--border-hairline)] p-0.5" />
-          <span className="text-[15px] font-semibold text-[var(--text-primary)]">Thiện Bot Bán Hàng</span>
+          <img src="/logo.png?v=2" alt="Logo" className="h-8 w-8 rounded-lg object-contain bg-white p-0.5" />
+          <span className="text-[15px] font-semibold text-white">Thiện Bot Bán Hàng</span>
         </Link>
-        <button id="sidebar-toggle" className="btn-ghost btn-sm" onClick={() => document.body.classList.toggle('sidebar-open')}>
+        <button id="sidebar-toggle" className="p-2 text-slate-300 hover:text-white" onClick={() => document.body.classList.toggle('sidebar-open')}>
           <Menu size={18} strokeWidth={1.5} />
         </button>
       </div>
 
-      {/* Quiet Warm Sidebar */}
-      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-60 -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-[var(--bg-card)] border-r border-[var(--border-hairline)] flex flex-col">
-        <div className="h-16 hidden lg:flex items-center px-4 border-b border-[var(--border-hairline)]">
+      {/* High-Contrast Dark Ink Tech Sidebar */}
+      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-60 -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-[var(--bg-sidebar)] border-r border-white/10 flex flex-col">
+        <div className="h-16 hidden lg:flex items-center px-4 border-b border-white/10">
           <Link to="/" className="flex items-center gap-2.5 min-w-0">
             <img
               src="/logo.png?v=2"
               alt="Logo"
-              className="h-9 w-9 rounded-lg object-contain bg-white border border-[var(--border-hairline)] p-0.5 shrink-0"
+              className="h-9 w-9 rounded-lg object-contain bg-white p-0.5 shrink-0"
             />
             <div className="leading-tight min-w-0">
-              <div className="text-[14.5px] font-semibold text-[var(--text-primary)] truncate">Thiện Bot Bán Hàng</div>
-              <div className="text-[11.5px] text-[var(--text-muted)] truncate">DVHL Support</div>
+              <div className="text-[14.5px] font-semibold text-white truncate">Thiện Bot Bán Hàng</div>
+              <div className="text-[11.5px] text-slate-400 truncate">DVHL Support</div>
             </div>
           </Link>
         </div>
@@ -204,14 +204,14 @@ export default function Layout() {
             ))}
           </nav>
 
-          <nav className="space-y-1 pt-4 border-t border-[var(--border-hairline)]">
+          <nav className="space-y-1 pt-4 border-t border-white/10">
             {SECONDARY_NAV.map((n) => (
               <NavItem key={n.to} {...n} />
             ))}
           </nav>
         </div>
 
-        <div className="p-3 border-t border-[var(--border-hairline)]">
+        <div className="p-3 border-t border-white/10">
           <ThemeToggle />
         </div>
       </aside>
