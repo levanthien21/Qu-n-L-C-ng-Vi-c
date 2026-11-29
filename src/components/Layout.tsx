@@ -38,11 +38,11 @@ function ThemeToggle() {
   const label = theme === 'light' ? 'Sáng' : theme === 'dark' ? 'Tối' : 'Theo máy';
   return (
     <button
-      className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+      className="flex h-9 w-full items-center gap-2.5 rounded-[10px] px-3 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] transition-colors"
       onClick={() => update({ theme: next })}
       title="Đổi giao diện sáng/tối"
     >
-      <Icon size={16} strokeWidth={1.5} className="text-slate-400" />
+      <Icon size={16} strokeWidth={1.6} className="text-[var(--text-muted)]" />
       <span>Giao diện: {label}</span>
     </button>
   );
@@ -141,10 +141,10 @@ export default function Layout() {
         to={to}
         end={end}
         className={({ isActive }) =>
-          `relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-[14px] transition-colors duration-150 ${
+          `flex h-10 items-center gap-3 rounded-[10px] px-3 text-[14px] transition-colors duration-150 ${
             isActive
-              ? 'bg-white/15 font-medium text-white'
-              : 'font-normal text-slate-300 hover:bg-white/10 hover:text-white'
+              ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+              : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]'
           }`
         }
         onClick={() => {
@@ -153,13 +153,10 @@ export default function Layout() {
       >
         {({ isActive }) => (
           <>
-            {isActive && (
-              <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[var(--accent)]" />
-            )}
             <Icon
-              size={16}
-              strokeWidth={1.5}
-              className={isActive ? 'text-[var(--accent)] shrink-0' : 'text-slate-400 shrink-0'}
+              size={17}
+              strokeWidth={isActive ? 2 : 1.6}
+              className={isActive ? 'text-[var(--accent)] shrink-0' : 'text-[var(--text-muted)] shrink-0'}
             />
             <span className="truncate">{label}</span>
           </>
@@ -170,48 +167,48 @@ export default function Layout() {
 
   return (
     <div className="flex h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
-      {/* Mobile Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[var(--bg-sidebar)] border-b border-white/10 flex items-center justify-between px-4 z-50">
+      {/* Mobile Header — Apple frosted glass */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[var(--bg-sidebar)] backdrop-blur-xl border-b border-[var(--border-hairline)] flex items-center justify-between px-4 z-50">
         <Link to="/" className="flex items-center gap-2.5">
-          <img src="/logo.png?v=2" alt="Logo" className="h-8 w-8 rounded-lg object-contain bg-white p-0.5" />
-          <span className="text-[15px] font-semibold text-white">Thiện Bot Bán Hàng</span>
+          <img src="/logo.png?v=2" alt="Logo" className="h-8 w-8 rounded-[9px] object-contain bg-white border border-[var(--border-hairline)] p-0.5 shadow-sm" />
+          <span className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Thiện Bot Bán Hàng</span>
         </Link>
-        <button id="sidebar-toggle" className="p-2 text-slate-300 hover:text-white" onClick={() => document.body.classList.toggle('sidebar-open')}>
-          <Menu size={18} strokeWidth={1.5} />
+        <button id="sidebar-toggle" className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]" onClick={() => document.body.classList.toggle('sidebar-open')}>
+          <Menu size={18} strokeWidth={1.6} />
         </button>
       </div>
 
-      {/* High-Contrast Dark Ink Tech Sidebar */}
-      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-60 -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-[var(--bg-sidebar)] border-r border-white/10 flex flex-col">
-        <div className="h-16 hidden lg:flex items-center px-4 border-b border-white/10">
-          <Link to="/" className="flex items-center gap-2.5 min-w-0">
+      {/* Apple / Meta Business Suite Frosted Sidebar */}
+      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-[252px] -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-[var(--bg-sidebar)] backdrop-blur-xl border-r border-[var(--border-hairline)] flex flex-col">
+        <div className="h-[68px] hidden lg:flex items-center px-4 border-b border-[var(--border-hairline)]">
+          <Link to="/" className="flex items-center gap-3 min-w-0">
             <img
               src="/logo.png?v=2"
               alt="Logo"
-              className="h-9 w-9 rounded-lg object-contain bg-white p-0.5 shrink-0"
+              className="h-9 w-9 rounded-[10px] object-contain bg-white border border-[var(--border-hairline)] p-0.5 shadow-sm shrink-0"
             />
             <div className="leading-tight min-w-0">
-              <div className="text-[14.5px] font-semibold text-white truncate">Thiện Bot Bán Hàng</div>
-              <div className="text-[11.5px] text-slate-400 truncate">DVHL Support</div>
+              <div className="text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)] truncate">Thiện Bot Bán Hàng</div>
+              <div className="text-[11.5px] text-[var(--text-muted)] truncate">Support Suite</div>
             </div>
           </Link>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 pt-20 lg:pt-4">
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 pt-20 lg:pt-4">
           <nav className="space-y-1">
             {MAIN_NAV.map((n) => (
               <NavItem key={n.to} {...n} />
             ))}
           </nav>
 
-          <nav className="space-y-1 pt-4 border-t border-white/10">
+          <nav className="space-y-1 pt-4 border-t border-[var(--border-hairline)]">
             {SECONDARY_NAV.map((n) => (
               <NavItem key={n.to} {...n} />
             ))}
           </nav>
         </div>
 
-        <div className="p-3 border-t border-white/10">
+        <div className="p-3 border-t border-[var(--border-hairline)]">
           <ThemeToggle />
         </div>
       </aside>
