@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
+import { callGemini } from '../utils/gemini';
 import { Field } from '../components/ui';
 import type { Settings } from '../domain/types';
 
@@ -109,6 +110,57 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      <section className="card p-4 border-orange-100 bg-orange-50/20 dark:bg-slate-900">
+        <h2 className="section-title flex items-center gap-2 text-orange-600">
+          <span>✨</span> Cấu hình Trợ lý AI (Gemini API)
+        </h2>
+        <div className="space-y-4 max-w-2xl">
+          <div>
+            <label className="block text-sm font-medium mb-1">Gemini API Key</label>
+            <input
+              type="password"
+              className="input"
+              placeholder="AIzaSy..."
+              value={settings.geminiApiKey || ''}
+              onChange={(e) => update({ geminiApiKey: e.target.value })}
+            />
+            <p className="text-xs text-slate-500 mt-1">Lưu riêng theo mã không gian làm việc của bạn. Dùng cho Trợ lý AI, soạn tin nhắn chăm sóc và tạo báo cáo theo form mẫu.</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Model Gemini</label>
+            <select
+              className="input !w-auto"
+              value={settings.geminiModel || 'gemini-2.5-flash'}
+              onChange={(e) => update({ geminiModel: e.target.value })}
+            >
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Nhanh & Thông minh - Khuyên dùng)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (Phân tích chuyên sâu)</option>
+              <option value="gemini-2.0-flash">gemini-2.0-flash (Nhẹ & Ổn định)</option>
+            </select>
+          </div>
+          <div>
+            <button
+              onClick={async () => {
+                if (!settings.geminiApiKey) return alert('Vui lòng nhập Gemini API Key trước!');
+                try {
+                  const reply = await callGemini({
+                    apiKey: settings.geminiApiKey,
+                    model: settings.geminiModel || 'gemini-2.5-flash',
+                    messages: [{ role: 'user', text: 'Chào bạn, hãy trả lời ngắn gọn 1 câu xác nhận kết nối thành công.' }],
+                  });
+                  alert('✅ Kết nối Gemini thành công!\n\n' + reply);
+                } catch (e: any) {
+                  alert('❌ ' + (e?.message || 'Lỗi kết nối Gemini'));
+                }
+              }}
+              className="btn-secondary text-sm bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
+            >
+              Kiểm tra kết nối Gemini
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section className="card p-4">
         <h2 className="section-title">Tích hợp Google Sheet</h2>
         <Field label="Google Apps Script Webhook URL">
@@ -146,7 +198,15 @@ export default function SettingsPage() {
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
                <input type="checkbox" checked={!!settings.telegramNotifyMeetings} onChange={(e) => update({ telegramNotifyMeetings: e.target.checked })} />
-               <span className="text-sm">Nhắc Lịch Meeting (trước 30 phút)</span>
+               <span className="text-sm">Nhắc Lịch Meeting (30p / 10p / đúng giờ)</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+               <input type="checkbox" checked={settings.telegramNotifyReports !== false} onChange={(e) => update({ telegramNotifyReports: e.target.checked })} />
+               <span className="text-sm">Tự động nhắc Báo cáo (9h · 17h30 · Thứ 7 · Cuối tháng)</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+               <input type="checkbox" checked={settings.telegramNotifyCare !== false} onChange={(e) => update({ telegramNotifyCare: e.target.checked })} />
+               <span className="text-sm">Tự động nhắc Chăm sóc KH (Đầu tháng & Giữa tháng)</span>
             </label>
           </div>
 

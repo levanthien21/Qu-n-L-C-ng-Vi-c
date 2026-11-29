@@ -176,7 +176,27 @@ export interface Customer {
   completedAt?: string;
   isDemo?: boolean;
   sopChecklist?: Record<string, boolean>;
-  meetingNotes?: { id: string; date: string; note: string; notified?: boolean; notified10?: boolean; type?: string; done?: boolean }[];
+  meetingNotes?: { id: string; date: string; note: string; notified?: boolean; notified10?: boolean; notified0?: boolean; type?: string; done?: boolean }[];
+  careCycles?: Record<string, {
+    early?: { done: boolean; at?: string; note?: string };
+    mid?: { done: boolean; at?: string; note?: string };
+  }>;
+}
+
+export interface DailyPlanItem {
+  id: string;
+  text: string;
+  done: boolean;
+  customerId?: string;
+  createdAt: string;
+  doneAt?: string;
+}
+
+export interface ReportTemplates {
+  morning: string;
+  evening: string;
+  weekly: string;
+  monthly: string;
 }
 
 export interface Settings {
@@ -195,6 +215,17 @@ export interface Settings {
   telegramChatId?: string;
   telegramNotifyProgress?: boolean;
   telegramNotifyMeetings?: boolean;
+  telegramNotifyReports?: boolean;
+  telegramNotifyCare?: boolean;
+  geminiApiKey?: string;
+  geminiModel?: string;
+  dailyPlans?: Record<string, DailyPlanItem[]>;
+  reportTemplates?: ReportTemplates;
+  lastMorningReport?: string;
+  lastEveningReport?: string;
+  lastWeeklyReport?: string;
+  lastMonthlyReport?: string;
+  lastCareReminder?: string;
 }
 
 export interface AppData {
@@ -211,6 +242,11 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramChatId: '',
   telegramNotifyProgress: true,
   telegramNotifyMeetings: true,
+  telegramNotifyReports: true,
+  telegramNotifyCare: true,
+  geminiApiKey: '',
+  geminiModel: 'gemini-2.5-flash',
+  dailyPlans: {},
   contactAlertDays: 3,
   staleDays: 5,
   waitingWarnDays: 10,

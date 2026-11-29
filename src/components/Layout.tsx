@@ -1,23 +1,30 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import {
   ListChecks,
   Moon,
   Settings as SettingsIcon,
   Sun,
-  Monitor
+  Monitor,
+  CalendarDays,
+  HeartHandshake,
+  FileText,
+  Sparkles,
 } from 'lucide-react';
-import { formatVN, weekdayVN } from '../domain/dates';
 import { customerWaitingDays } from '../domain/status';
 import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
 
 const MAIN_NAV = [
-  { to: '/', label: 'Bảng điều khiển (Dashboard)', icon: ListChecks, end: true },
+  { to: '/', label: 'Bảng điều khiển', icon: ListChecks, end: true },
+  { to: '/lich-hop', label: 'Lịch họp & Đặt lịch', icon: CalendarDays, end: false },
+  { to: '/cham-soc', label: 'Chăm sóc KH', icon: HeartHandshake, end: false },
+  { to: '/bao-cao', label: 'Báo cáo tự động', icon: FileText, end: false },
+  { to: '/tro-ly-ai', label: 'Trợ lý AI (Gemini)', icon: Sparkles, end: false },
 ];
 
 const SECONDARY_NAV = [
-  { to: '/cai-dat', label: 'Cài đặt (Webhook)', icon: SettingsIcon, end: false },
+  { to: '/cai-dat', label: 'Cài đặt hệ thống', icon: SettingsIcon, end: false },
 ];
 
 function ThemeToggle() {
@@ -61,55 +68,63 @@ export default function Layout() {
           const res = await fetch(`${settings.googleScriptUrl}?id=${match[1]}`);
           const data = await res.json();
           if (data.success && data.data) {
-             updateCustomer(c.id, { 
-               sheetData: data.data,
-               lastSheetSync: new Date().toISOString()
-             });
+            updateCustomer(c.id, {
+              sheetData: data.data,
+              lastSheetSync: new Date().toISOString(),
+            });
           }
         } catch (e) {
           console.error('Lỗi đồng bộ ngầm', c.name, e);
         }
       }
     };
-    bgSync(); 
-    const iv = setInterval(bgSync, 10 * 60 * 1000); 
-    
+    bgSync();
+    const iv = setInterval(bgSync, 10 * 60 * 1000);
+
     const meetingReminderLoop = () => {
-       const { settings, customers, updateCustomer } = useStore.getState();
-       if (!settings.telegramToken || !settings.telegramChatId) return;
-       const now = new Date().getTime();
-       
-       for (const c of customers) {
-          let updated = false;
-          const newNotes = (c.meetingNotes || []).map(m => {
-             if (m.done) return m;
-             const mTime = new Date(m.date + '+07:00').getTime();
-             const diffMins = (mTime - now) / 60000;
-             if (diffMins > 0 && diffMins <= 30 && !m.notified) {
-                 sendTelegramMessage(settings.telegramToken!, settings.telegramChatId!, `⏰ [NHẮC LỊCH 30 PHÚT] Sắp tới lịch hẹn với khách hàng **${c.name}**
-- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}
-- Ghi chú: ${m.note || 'Không có'}`);
-                 updated = true;
-                 return { ...m, notified: true };
-             }
-             if (diffMins > 0 && diffMins <= 10 && !m.notified10) {
-                 sendTelegramMessage(settings.telegramToken!, settings.telegramChatId!, `🔥 [NHẮC LỊCH 10 PHÚT] Khách hàng **${c.name}** đã sắp đến giờ họp!
-- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}`);
-                 updated = true;
-                 return { ...m, notified10: true };
-             }
-             return m;
-          });
-          if (updated) {
-             updateCustomer(c.id, { meetingNotes: newNotes });
+      const { settings, customers, updateCustomer } = useStore.getState();
+      if (!settings.telegramToken || !settings.telegramChatId) return;
+      const now = new Date().getTime();
+
+      for (const c of customers) {
+        let updated = false;
+        const newNotes = (c.meetingNotes || []).map((m) => {
+          if (m.done) return m;
+          const mTime = new Date(m.date + '+07:00').getTime();
+          const diffMins = (mTime - now) / 60000;
+          if (diffMins > 0 && diffMins <= 30 && !m.notified) {
+            sendTelegramMessage(
+              settings.telegramToken!,
+              settings.telegramChatId!,
+              `⏰ [NHẮC LỊCH 30 PHÚT] Sắp tới lịch hẹn với khách hàng <b>${c.name}</b>\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}\n- Ghi chú: ${m.note || 'Không có'}`,
+            );
+            updated = true;
+            return { ...m, notified: true };
           }
-       }
+          if (diffMins > 0 && diffMins <= 10 && !m.notified10) {
+            sendTelegramMessage(
+              settings.telegramToken!,
+              settings.telegramChatId!,
+              `🔥 [NHẮC LỊCH 10 PHÚT] Khách hàng <b>${c.name}</b> đã sắp đến giờ họp!\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}`,
+            );
+            updated = true;
+            return { ...m, notified10: true };
+          }
+          return m;
+        });
+        if (updated) {
+          updateCustomer(c.id, { meetingNotes: newNotes });
+        }
+      }
     };
-    
+
     meetingReminderLoop();
     const iv2 = setInterval(meetingReminderLoop, 60 * 1000);
 
-    return () => { clearInterval(iv); clearInterval(iv2); };
+    return () => {
+      clearInterval(iv);
+      clearInterval(iv2);
+    };
   }, [today]);
 
   const NavItem = ({ to, label, icon: Icon, end }: any) => {
@@ -119,7 +134,9 @@ export default function Layout() {
         end={end}
         className={({ isActive }) =>
           `group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-all duration-200 ${
-            isActive ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/30' : 'text-slate-600 hover:translate-x-1 hover:bg-orange-50 hover:text-orange-700 dark:text-slate-400 dark:hover:bg-slate-800/50'
+            isActive
+              ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/30'
+              : 'text-slate-600 hover:translate-x-1 hover:bg-orange-50 hover:text-orange-700 dark:text-slate-400 dark:hover:bg-slate-800/50'
           }`
         }
         onClick={() => {
@@ -138,7 +155,7 @@ export default function Layout() {
     <div className="flex h-screen text-slate-900 dark:text-slate-100">
       <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-white/90 backdrop-blur dark:bg-slate-900/90 border-b border-orange-100 dark:border-slate-800 flex items-center justify-between px-4 z-50">
         <span className="flex items-center gap-2 font-extrabold text-lg">
-          <img src="/logo.png" alt="Logo" className="h-10 w-10 rounded-xl object-contain bg-white p-1 shadow-md shadow-orange-500/30" />
+          <img src="/logo.png?v=2" alt="Logo" className="h-9 w-9 rounded-xl object-contain bg-white p-1 shadow-md shadow-orange-500/20 ring-1 ring-orange-100" />
           <span className="gradient-text">Thiện Bot Bán Hàng</span>
         </span>
         <button id="sidebar-toggle" className="p-2 -mr-2" onClick={() => document.body.classList.toggle('sidebar-open')}>
@@ -149,10 +166,14 @@ export default function Layout() {
       <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white/90 backdrop-blur dark:bg-slate-900/90 border-r border-orange-100 dark:border-slate-800 flex flex-col">
         <div className="h-20 hidden lg:flex items-center px-5 border-b border-orange-100 dark:border-slate-800">
           <Link to="/" className="flex items-center gap-3 group">
-            <img src="/logo.png" alt="Logo" className="h-16 w-16 rounded-2xl object-contain bg-white p-1.5 shadow-lg shadow-orange-500/30 ring-2 ring-orange-200 transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110 animate-float" />
+            <img
+              src="/logo.png?v=2"
+              alt="Logo"
+              className="h-12 w-12 rounded-2xl object-contain bg-white p-1 shadow-md shadow-orange-500/20 ring-2 ring-orange-100 transition-transform duration-300 group-hover:scale-105"
+            />
             <div className="leading-tight">
-              <div className="gradient-text text-lg font-extrabold">Thiện Bot Bán Hàng</div>
-              <div className="text-[11px] font-medium text-slate-500">DVHL Support Manager</div>
+              <div className="gradient-text text-base font-extrabold">Thiện Bot Bán Hàng</div>
+              <div className="text-[11px] font-medium text-slate-500">DVHL Support & AI Hub</div>
             </div>
           </Link>
         </div>
@@ -165,12 +186,12 @@ export default function Layout() {
           </nav>
 
           <nav className="space-y-1 pt-4 border-t border-slate-100 dark:border-slate-800">
-             {SECONDARY_NAV.map((n) => (
-               <NavItem key={n.to} {...n} />
-             ))}
+            {SECONDARY_NAV.map((n) => (
+              <NavItem key={n.to} {...n} />
+            ))}
           </nav>
         </div>
-        
+
         <div className="p-4 border-t border-slate-200 dark:border-slate-800">
           <ThemeToggle />
         </div>
@@ -183,7 +204,6 @@ export default function Layout() {
 
       <main className="flex-1 overflow-y-auto pt-14 lg:pt-0">
         <div className="max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8">
-          
           <Outlet />
         </div>
       </main>
