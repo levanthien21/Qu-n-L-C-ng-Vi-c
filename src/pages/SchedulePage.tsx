@@ -200,7 +200,7 @@ export default function SchedulePage() {
       </div>
 
       {/* Quick Schedule Form */}
-      <form onSubmit={handleAdd} className="card p-4 border-orange-200/80 space-y-3">
+      <form onSubmit={handleAdd} className="card relative z-20 p-4 border-orange-200/80 space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <CalendarPlus size={16} className="text-orange-500" /> Đặt lịch hẹn nhanh
@@ -238,10 +238,13 @@ export default function SchedulePage() {
               selected={date}
               onChange={(d: Date | null) => setDate(d)}
               showTimeSelect
+              timeFormat="HH:mm"
               timeIntervals={5}
               timeCaption="Giờ"
               dateFormat="dd/MM/yyyy HH:mm"
               locale="vi"
+              portalId="root"
+              popperClassName="!z-[9999]"
               placeholderText="Chọn ngày & giờ họp..."
               className="input w-full"
             />

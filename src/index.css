@@ -89,6 +89,7 @@ tbody tr:hover { background-color: rgba(255, 106, 19, 0.045); }
 
 /* Tùy chỉnh DatePicker sang màu cam thương hiệu */
 .react-datepicker-wrapper { width: 100%; }
+.react-datepicker-popper { z-index: 9999 !important; }
 .react-datepicker {
   @apply border border-orange-100 bg-white shadow-xl shadow-orange-500/10 font-sans rounded-xl dark:bg-slate-900 dark:border-slate-700;
 }

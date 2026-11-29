@@ -163,6 +163,8 @@ export function MeetingScheduler({ customer }: { customer: Customer }) {
               timeCaption="Giờ"
               dateFormat="dd/MM/yyyy HH:mm"
               locale="vi"
+              portalId="root"
+              popperClassName="!z-[9999]"
               placeholderText="Chọn ngày giờ..."
               className="input text-sm sm:w-[220px]"
               required

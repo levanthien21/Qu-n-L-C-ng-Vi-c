@@ -171,9 +171,9 @@ export default function Layout() {
               alt="Logo"
               className="h-12 w-12 rounded-2xl object-contain bg-white p-1 shadow-md shadow-orange-500/20 ring-2 ring-orange-100 transition-transform duration-300 group-hover:scale-105"
             />
-            <div className="leading-tight">
-              <div className="gradient-text text-base font-extrabold">Thiện Bot Bán Hàng</div>
-              <div className="text-[11px] font-medium text-slate-500">DVHL Support & AI Hub</div>
+            <div className="leading-tight min-w-0">
+              <div className="gradient-text text-[15px] font-extrabold whitespace-nowrap">Thiện Bot Bán Hàng</div>
+              <div className="text-[11px] font-medium text-slate-500 whitespace-nowrap">DVHL Support & AI Hub</div>
             </div>
           </Link>
         </div>
