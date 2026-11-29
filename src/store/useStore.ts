@@ -163,20 +163,35 @@ export const useStore = create<State>((set, get) => {
         // Âm thầm đồng bộ dữ liệu mới nhất từ Supabase ở nền
         void repository.loadAll().then((remote) => {
           if (remote) {
+            // Chống mất dữ liệu: không ghi đè state đang có khách bằng dữ liệu rỗng từ server nếu gặp sự cố bất thường
+            if (remote.customers.length === 0 && cached.customers.length > 0) {
+              console.warn('Bỏ qua đồng bộ rỗng từ server để bảo vệ dữ liệu cục bộ');
+              return;
+            }
             hydrate(remote);
             sweepRecurring();
           }
-        }).catch(() => {});
+        }).catch((err) => {
+          console.warn('Không thể đồng bộ nền từ Supabase, giữ dữ liệu cache:', err);
+        });
       } else {
-        let data = await repository.loadAll();
-        if (!data) {
+        try {
+          const data = await repository.loadAll();
+          if (data) {
+            hydrate(data);
+            sweepRecurring();
+          } else {
+            // Workspace hoàn toàn mới (PGRST116): chỉ khởi tạo trong bộ nhớ, KHÔNG tự ý ghi đè dữ liệu trắng lên Supabase
+            const templates = defaultTemplates();
+            const fresh = normalizeData({ templates, customers: [], tasks: [], settings: DEFAULT_SETTINGS });
+            hydrate(fresh);
+          }
+        } catch (err) {
+          console.error('Lỗi tải dữ liệu từ Supabase (không ghi đè database):', err);
           const templates = defaultTemplates();
-          buildDemoData(templates, today);
-          data = normalizeData({ templates, customers: [], tasks: [], settings: DEFAULT_SETTINGS });
-          await repository.replaceAll(data);
+          const fallback = normalizeData({ templates, customers: [], tasks: [], settings: DEFAULT_SETTINGS });
+          hydrate(fallback);
         }
-        hydrate(data);
-        sweepRecurring();
       }
 
       // Tự cập nhật khi sang ngày mới hoặc khi quay lại tab

@@ -18,6 +18,10 @@ function cacheKey(): string {
   return `dvhl_cache_${workspaceId()}`;
 }
 
+function backupKey(): string {
+  return `dvhl_backup_${workspaceId()}`;
+}
+
 export function readLocalCache(): AppData | null {
   try {
     const raw = localStorage.getItem(cacheKey());
@@ -28,9 +32,23 @@ export function readLocalCache(): AppData | null {
   }
 }
 
+export function readLocalBackup(): AppData | null {
+  try {
+    const raw = localStorage.getItem(backupKey());
+    if (!raw) return null;
+    return normalizeData(JSON.parse(raw) as Partial<AppData>);
+  } catch {
+    return null;
+  }
+}
+
 export function writeLocalCache(data: AppData): void {
   try {
     localStorage.setItem(cacheKey(), JSON.stringify(data));
+    // Tự động giữ bản sao lưu an toàn gần nhất có dữ liệu khách hàng
+    if (data.customers && data.customers.length > 0) {
+      localStorage.setItem(backupKey(), JSON.stringify(data));
+    }
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -41,21 +59,23 @@ export class SupabaseRepository implements Repository {
   private writeTimer: ReturnType<typeof setTimeout> | null = null;
 
   private async read(): Promise<AppData | null> {
-    try {
-      const { data, error } = await supabase
-        .from('app_data')
-        .select('data')
-        .eq('id', workspaceId())
-        .single();
+    const { data, error } = await supabase
+      .from('app_data')
+      .select('data')
+      .eq('id', workspaceId())
+      .single();
 
-      if (error || !data) return null;
-      const normalized = normalizeData(data.data as Partial<AppData>);
-      this.memory = normalized;
-      writeLocalCache(normalized);
-      return normalized;
-    } catch {
-      return null;
+    if (error) {
+      // Chỉ coi là workspace mới khi PostgREST xác nhận đúng mã "không có dòng nào" (PGRST116).
+      // Mọi lỗi mạng/timeout khác phải ném lỗi để KHÔNG BAO GIỜ ghi đè dữ liệu trắng lên Supabase!
+      if (error.code === 'PGRST116') return null;
+      throw new Error(error.message || 'Lỗi kết nối Supabase');
     }
+    if (!data) return null;
+    const normalized = normalizeData(data.data as Partial<AppData>);
+    this.memory = normalized;
+    writeLocalCache(normalized);
+    return normalized;
   }
 
   private scheduleWrite(appData: AppData): Promise<void> {
