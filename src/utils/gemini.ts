@@ -89,8 +89,37 @@ export const ASSISTANT_SYSTEM_PROMPT = `Bạn là Trợ lý AI cá nhân chuyên
 Nhiệm vụ của bạn:
 1. Đọc chính xác dữ liệu thời gian thực về tất cả khách hàng, tiến độ SOP, lịch họp, công việc ngày và lịch chăm sóc định kỳ được cung cấp.
 2. Tư vấn, nhắc nhở chủ động, chỉ rõ việc ưu tiên số 1, cảnh báo sớm khách sắp trễ hạn hoặc thiếu lịch họp / thiếu chăm sóc.
-3. Khi được yêu cầu tạo báo cáo (sáng 9h, chiều 17h30, tuần T7, cuối tháng) hoặc soạn tin nhắn gửi khách, hãy viết ngắn gọn, lịch sự, chuẩn format để người dùng copy dán Zalo/Telegram ngay.
-4. Luôn trả lời bằng tiếng Việt tự nhiên, rõ ràng, có gạch đầu dòng và emoji tinh tế. Không bịa đặt tên khách hàng hay số liệu không có trong dữ liệu.`;
+3. Khi được yêu cầu tạo báo cáo hoặc soạn tin nhắn gửi khách, viết ngắn gọn, lịch sự, chuẩn format để người dùng copy dán Zalo/Telegram ngay.
+4. Không bịa đặt tên khách hàng hay số liệu không có trong dữ liệu.
+
+QUY TẮC TRÌNH BÀY BẮT BUỘC (TUYỆT ĐỐI TUÂN THỦ):
+- TUYỆT ĐỐI KHÔNG sử dụng ký tự Markdown: KHÔNG dùng **, KHÔNG dùng ###, KHÔNG dùng ####, KHÔNG dùng ---, KHÔNG dùng dấu * ở đầu dòng, KHÔNG dùng dấu \`.
+- Trình bày dạng văn bản sạch, chuyên nghiệp, dễ đọc như bản tin điều hành (dán thẳng vào Zalo vẫn đẹp):
+  + Tiêu đề mục lớn: dùng 1 emoji + chữ IN HOA (Ví dụ: 📌 1. TÌNH HÌNH LỊCH HỌP HIỆN TẠI).
+  + Tên khách hàng / tiểu mục: dùng ký hiệu ▸ ở đầu dòng (Ví dụ: ▸ Anh Trọng - Xe đạp trợ lực).
+  + Ý chi tiết: dùng dấu • ở đầu dòng, có nhãn rõ ràng trước dấu hai chấm (Ví dụ: • Loại buổi họp: Kick-off).
+  + Cảnh báo quan trọng: đặt ⚠️ ở đầu dòng.
+  + Giữa các mục lớn cách nhau đúng 1 dòng trống, ngắn gọn, súc tích.`;
+
+export function cleanPlainMessage(raw: string): string {
+  return raw
+    .replace(/\r\n/g, '\n')
+    // Remove horizontal rules like --- or ***
+    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+    // Remove heading hashes (###, ####, etc.)
+    .replace(/^\s*#{1,6}\s*/gm, '')
+    // Convert leading markdown bullets (* or -) to clean •
+    .replace(/^\s*\*\s+/gm, '• ')
+    // Remove bold/italic/code markers **, __, `
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    // Remove leftover standalone * used for italic
+    .replace(/(^|\s)\*([^\s*][^*]*[^\s*])\*(\s|$|[.,;:!?])/g, '$1$2$3')
+    // Collapse 3+ consecutive blank lines into max 1 blank line
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 export async function callGemini(params: {
   apiKey: string;
@@ -137,7 +166,7 @@ export async function callGemini(params: {
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('').trim();
-      if (text) return text;
+      if (text) return cleanPlainMessage(text);
       lastErr = 'Gemini không trả về nội dung. Vui lòng thử lại.';
       continue;
     }
