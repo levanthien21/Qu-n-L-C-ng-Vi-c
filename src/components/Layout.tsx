@@ -184,7 +184,7 @@ export default function Layout() {
       {/* Mobile Header — Obsidian Dark Bar */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[#181412]/95 backdrop-blur-xl border-b border-white/10 flex items-center justify-between px-4 z-50">
         <Link to="/" className="flex items-center gap-2.5">
-          <img src="/logo.png?v=2" alt="Logo" className="h-8 w-8 rounded-[9px] object-contain bg-white p-0.5 shadow-sm" />
+          <img src="/logo.png?v=3" alt="Logo" className="h-8 w-8 rounded-[9px] object-contain bg-white p-0.5 shadow-sm" />
           <span className="text-[15px] font-semibold tracking-tight text-white">Thiện Bot Bán Hàng</span>
         </Link>
         <button id="sidebar-toggle" className="p-2 text-stone-300 hover:text-white" onClick={() => document.body.classList.toggle('sidebar-open')}>
@@ -197,7 +197,7 @@ export default function Layout() {
         <div className="h-[68px] hidden lg:flex items-center px-4 border-b border-white/10">
           <Link to="/" className="flex items-center gap-3 min-w-0">
             <img
-              src="/logo.png?v=2"
+              src="/logo.png?v=3"
               alt="Logo"
               className="h-9 w-9 rounded-[10px] object-contain bg-white p-0.5 shadow-md shadow-orange-500/20 shrink-0"
             />

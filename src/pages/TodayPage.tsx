@@ -234,10 +234,10 @@ export default function TodayPage() {
       <table className="w-full text-left text-sm">
         <thead className="bg-[#1f1a17] text-orange-100/90 dark:bg-slate-800/90">
           <tr>
-            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[200px]">Khách hàng</th>
-            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[250px]">Tiến độ các buổi (Lịch trình)</th>
-            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[250px]">Tiến độ SOP & Nghiệm thu</th>
-            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[130px]">Đồng bộ</th>
+            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[230px]">Khách hàng</th>
+            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[290px]">Tiến độ các buổi (Lịch trình)</th>
+            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[280px]">Tiến độ SOP & Nghiệm thu</th>
+            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[165px]">Đồng bộ</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-orange-900/10 dark:divide-slate-800">
@@ -263,33 +263,35 @@ export default function TodayPage() {
                const mIsDone = m.status.toLowerCase().includes('hoàn thành');
                const mIsDoing = m.status.toLowerCase().includes('đang thực hiện');
                return (
-                 <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-800/70 px-2.5 py-1.5 rounded-lg border border-orange-900/15 dark:border-slate-700/70 shadow-sm">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[var(--text-secondary)] font-semibold w-16">{name}</span>
-                      <span className="font-bold tabular-nums text-[var(--text-primary)]">{formatDateVN(m.start || m.end)}</span>
+                 <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-800/80 px-2.5 py-2 rounded-lg border border-orange-900/20 dark:border-slate-700 shadow-sm">
+                    <div className="flex items-center gap-2 min-w-0 shrink-0">
+                      <span className="text-[var(--text-secondary)] font-semibold w-14 shrink-0">{name}</span>
+                      <span className="font-bold tabular-nums text-[var(--text-primary)] whitespace-nowrap">{formatDateVN(m.start || m.end)}</span>
                     </div>
-                    <Badge tone={mIsDone ? 'green' : mIsDoing ? 'orange' : 'slate'}>{m.status || 'Trống'}</Badge>
+                    <div className="shrink-0">
+                      <Badge tone={mIsDone ? 'green' : mIsDoing ? 'orange' : 'slate'}>{m.status || 'Trống'}</Badge>
+                    </div>
                  </div>
                );
             };
             
             return (
-              <tr key={c.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/20">
-                <td className="p-3 align-top">
-                  <button onClick={() => setDetailCustomerId(c.id)} className="text-base font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 hover:underline text-left transition-colors">
+              <tr key={c.id} className="hover:bg-orange-100/40 dark:hover:bg-slate-800/30 transition-colors">
+                <td className="p-3.5 align-top">
+                  <button onClick={() => setDetailCustomerId(c.id)} className="text-[15px] font-bold text-[#c2410c] dark:text-orange-400 hover:text-[#ea580c] hover:underline text-left transition-colors leading-snug">
                     {c.name}
                   </button>
-                  <div className="text-sm font-medium text-slate-500 mt-1">{c.industry || 'Chưa phân loại'}</div>
+                  <div className="text-xs font-semibold text-[var(--text-secondary)] mt-1">{c.industry || 'Chưa phân loại'}</div>
                   {c.sheetLink ? (
-                    <a href={c.sheetLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-blue-500 hover:underline mt-1">
-                      Mở File Sheet <ExternalLink size={10} />
+                    <a href={c.sheetLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#1d4ed8] hover:underline mt-1">
+                      Mở File Sheet <ExternalLink size={11} />
                     </a>
                   ) : (
-                    <div className="text-xs text-red-500 mt-1">⚠️ Chưa dán link Sheet</div>
+                    <div className="text-xs font-semibold text-[#dc2626] mt-1">⚠️ Chưa dán link Sheet</div>
                   )}
                   
-                  <div className="mt-3">
-                    <button onClick={() => setDetailCustomerId(c.id)} className="text-xs font-semibold text-indigo-500 hover:underline flex items-center gap-1">
+                  <div className="mt-2.5">
+                    <button onClick={() => setDetailCustomerId(c.id)} className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-orange-100 text-[#9a3412] border border-orange-300/80 hover:bg-[#ea580c] hover:text-white hover:border-[#ea580c] transition-colors">
                       <CalendarDays size={12} /> Xem lộ trình & Ghi chú
                     </button>
                   </div>
@@ -297,20 +299,20 @@ export default function TodayPage() {
                   {(() => {
                     const nowTime = new Date().getTime();
                     const upcomingMeetings = (c.meetingNotes || [])
-                       .filter(m => new Date(m.date).getTime() >= nowTime - (12 * 3600000))
+                       .filter(m => !m.done && new Date(m.date).getTime() >= nowTime - (12 * 3600000))
                        .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
                     const nextMeeting = upcomingMeetings[0];
                     if (!nextMeeting) return null;
                     return (
-                       <div className="mt-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 p-2 rounded flex flex-col gap-1 w-full max-w-[200px]">
-                          <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                       <div className="mt-2.5 bg-[#fff3d6] dark:bg-amber-900/30 border-2 border-[#f59e0b] p-2.5 rounded-xl shadow-sm flex flex-col gap-1 w-full max-w-[230px]">
+                          <span className="text-[11px] font-bold text-[#b45309] dark:text-amber-300 flex items-center gap-1">
                              <Clock size={12} /> Lịch hẹn sắp tới
                           </span>
-                          <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 leading-tight">
+                          <span className="text-xs font-bold text-[#1a1410] dark:text-amber-100 leading-snug">
                              {new Date(nextMeeting.date).toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day: '2-digit', month: '2-digit'})}: {nextMeeting.note}
                           </span>
                           {upcomingMeetings.length > 1 && (
-                             <span className="text-[10px] text-amber-600 dark:text-amber-500 italic mt-0.5">
+                             <span className="text-[11px] font-semibold text-[#b45309] dark:text-amber-400">
                                 + {upcomingMeetings.length - 1} lịch hẹn khác...
                              </span>
                           )}
@@ -319,17 +321,17 @@ export default function TodayPage() {
                   })()}
                 </td>
                 
-                <td className="p-3 align-top">
-                   <div className="flex flex-col gap-1.5 text-xs w-full max-w-[240px]">
+                <td className="p-3.5 align-top">
+                   <div className="flex flex-col gap-2 text-xs w-full min-w-[270px] max-w-[300px]">
                      <MilestoneRow name="Kick-off" m={mKickoff} />
                      <MilestoneRow name="Buổi 2" m={mBuoi2} />
                      <MilestoneRow name="Buổi 3" m={mBuoi3} />
                    </div>
                 </td>
 
-                <td className="p-3 align-top">
-                   <div className="w-full max-w-[250px]">
-                     <div className="flex items-center justify-between mb-2.5">
+                <td className="p-3.5 align-top">
+                   <div className="w-full min-w-[260px] max-w-[290px]">
+                     <div className="flex items-center justify-between gap-2 mb-2.5">
                        <Badge tone={getBadgeTone(currentStatus)}>{currentStatus}</Badge>
                        {!isCompletedSection && remainingDays !== null && (() => {
                           const overdue = remainingDays < 0;
@@ -373,30 +375,30 @@ export default function TodayPage() {
                    </div>
                  </td>
 
-                 <td className="p-3 align-top">
+                 <td className="p-3.5 align-top">
                    <div className="flex flex-col items-start gap-2">
-                     <div className="text-[10px] text-slate-500">
+                     <div className="text-xs font-semibold text-[var(--text-secondary)]">
                        {c.lastSheetSync ? (
-                          <div className="flex items-center gap-1">
-                            <CheckCircle2 size={10} className="text-emerald-500" />
-                            {new Date(c.lastSheetSync).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}
+                          <div className="flex items-center gap-1.5">
+                            <CheckCircle2 size={12} className="text-[#15803d]" />
+                            <span className="tabular-nums">{new Date(c.lastSheetSync).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}</span>
                           </div>
                        ) : (
                           <span>Chưa dữ liệu</span>
                        )}
                      </div>
-                    <div className="flex flex-wrap items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <button 
                         disabled={!c.sheetLink || isSyncing}
                         onClick={() => forceSync(c)}
-                        className="flex items-center justify-center gap-1 text-[11px] w-20 py-1.5 rounded font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg font-semibold bg-[#1f1a17] hover:bg-[#342c27] text-white shadow-sm active:scale-[0.97] transition-all disabled:opacity-50 whitespace-nowrap"
                       >
-                        <RefreshCw size={10} className={isSyncing ? "animate-spin" : ""} /> 
+                        <RefreshCw size={11} className={isSyncing ? "animate-spin" : ""} /> 
                         {isSyncing ? 'Đang lấy...' : 'Đồng bộ'}
                       </button>
                       <button 
                         onClick={() => window.confirm('Bạn có chắc muốn xóa khách hàng này?') && useStore.getState().deleteCustomer(c.id)}
-                        className="flex items-center justify-center gap-1 text-[11px] w-12 py-1.5 rounded font-medium bg-red-50 hover:bg-red-100 text-red-600"
+                        className="inline-flex items-center justify-center text-xs px-2.5 py-1.5 rounded-lg font-semibold bg-[#dc2626] hover:bg-[#b91c1c] text-white shadow-sm active:scale-[0.97] transition-all whitespace-nowrap"
                       >
                         Xóa
                       </button>
