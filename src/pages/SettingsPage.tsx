@@ -83,8 +83,11 @@ export default function SettingsPage() {
   const store = useStore.getState();
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-xl font-bold">Cài đặt</h1>
+    <div className="space-y-6 pb-12">
+      <div>
+        <h1 className="page-title">Cài đặt hệ thống</h1>
+        <p className="page-sub">Cấu hình giao diện, ngưỡng cảnh báo, Gemini AI, Google Sheet và Telegram</p>
+      </div>
 
       <section className="card p-4">
         <h2 className="section-title">Giao diện</h2>
@@ -110,10 +113,8 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="card p-4 border-orange-100 bg-orange-50/20 dark:bg-slate-900">
-        <h2 className="section-title flex items-center gap-2 text-orange-600">
-          <span>✨</span> Cấu hình Trợ lý AI (Gemini API)
-        </h2>
+      <section className="card p-5">
+        <h2 className="section-title">Cấu hình Trợ lý AI (Gemini API)</h2>
         <div className="space-y-4 max-w-2xl">
           <div>
             <label className="block text-sm font-medium mb-1">Gemini API Key</label>
@@ -176,10 +177,8 @@ export default function SettingsPage() {
 
       
 
-            <section className="card p-4">
-        <h2 className="section-title flex items-center gap-2">
-          <span className="text-blue-500">✈️</span> Cấu hình Thông báo Telegram
-        </h2>
+      <section className="card p-5">
+        <h2 className="section-title">Cấu hình thông báo Telegram</h2>
         <div className="space-y-4 max-w-2xl">
           <div>
             <label className="block text-sm font-medium mb-1">Telegram Bot Token</label>
@@ -241,11 +240,9 @@ export default function SettingsPage() {
     
 
       {isGlobal && (
-        <section className="card p-4 border-indigo-100 bg-indigo-50/30">
-          <h2 className="section-title text-indigo-700 flex items-center gap-2">
-            👑 Quản trị viên (Thống kê đồng nghiệp)
-          </h2>
-          <p className="text-xs text-indigo-500 mb-3">Tính năng này chỉ hiển thị riêng cho mã "thienbbh". Dùng để theo dõi tình hình sử dụng của các đồng nghiệp.</p>
+        <section className="card p-5">
+          <h2 className="section-title">Quản trị viên — Thống kê đồng nghiệp</h2>
+          <p className="text-xs text-[var(--text-muted)] mb-3">Chỉ hiển thị riêng cho mã "thienbbh" để theo dõi tình hình sử dụng của đồng nghiệp</p>
           
           {loadingAdminStats ? (
              <p className="text-sm text-slate-500 animate-pulse">Đang tải dữ liệu...</p>

@@ -7,10 +7,11 @@ import {
   Sun,
   Monitor,
   CalendarDays,
-  ShieldAlert,
+  ShieldCheck,
   HeartHandshake,
   FileText,
-  Sparkles,
+  Bot,
+  Menu,
 } from 'lucide-react';
 import { customerWaitingDays } from '../domain/status';
 import { useStore } from '../store/useStore';
@@ -18,15 +19,15 @@ import { sendTelegramMessage } from '../utils/telegram';
 
 const MAIN_NAV = [
   { to: '/', label: 'Bảng điều khiển', icon: ListChecks, end: true },
-  { to: '/lich-hop', label: 'Lịch họp & Đặt lịch', icon: CalendarDays, end: false },
-  { to: '/lich-truc', label: 'Lịch trực Team', icon: ShieldAlert, end: false },
-  { to: '/cham-soc', label: 'Chăm sóc KH', icon: HeartHandshake, end: false },
-  { to: '/bao-cao', label: 'Báo cáo tự động', icon: FileText, end: false },
-  { to: '/tro-ly-ai', label: 'Trợ lý AI (Gemini)', icon: Sparkles, end: false },
+  { to: '/lich-hop', label: 'Lịch họp', icon: CalendarDays, end: false },
+  { to: '/lich-truc', label: 'Lịch trực team', icon: ShieldCheck, end: false },
+  { to: '/cham-soc', label: 'Chăm sóc khách', icon: HeartHandshake, end: false },
+  { to: '/bao-cao', label: 'Báo cáo', icon: FileText, end: false },
+  { to: '/tro-ly-ai', label: 'Trợ lý AI', icon: Bot, end: false },
 ];
 
 const SECONDARY_NAV = [
-  { to: '/cai-dat', label: 'Cài đặt hệ thống', icon: SettingsIcon, end: false },
+  { to: '/cai-dat', label: 'Cài đặt', icon: SettingsIcon, end: false },
 ];
 
 function ThemeToggle() {
@@ -36,8 +37,13 @@ function ThemeToggle() {
   const Icon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
   const label = theme === 'light' ? 'Sáng' : theme === 'dark' ? 'Tối' : 'Theo máy';
   return (
-    <button className="btn-secondary btn-sm" onClick={() => update({ theme: next })} title="Đổi giao diện sáng/tối">
-      <Icon size={14} /> <span className="hidden sm:inline">{label}</span>
+    <button
+      className="btn-ghost btn-sm w-full justify-start text-[var(--text-secondary)]"
+      onClick={() => update({ theme: next })}
+      title="Đổi giao diện sáng/tối"
+    >
+      <Icon size={16} strokeWidth={1.5} />
+      <span>Giao diện: {label}</span>
     </button>
   );
 }
@@ -107,7 +113,7 @@ export default function Layout() {
             sendTelegramMessage(
               settings.telegramToken!,
               settings.telegramChatId!,
-              `🔥 [NHẮC LỊCH 10 PHÚT] Khách hàng <b>${c.name}</b> đã sắp đến giờ họp!\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}`,
+              `🔥 [NHẮC LỊCH 10 PHÚT] Khách hàng <b>${c.name}</b> đã sắp đến giờ họp\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}`,
             );
             updated = true;
             return { ...m, notified10: true };
@@ -135,77 +141,88 @@ export default function Layout() {
         to={to}
         end={end}
         className={({ isActive }) =>
-          `group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-all duration-200 ${
+          `relative flex h-9 items-center gap-2.5 rounded-lg px-3 text-[14px] transition-colors duration-150 ${
             isActive
-              ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/30'
-              : 'text-slate-700 hover:translate-x-1 hover:bg-orange-50 hover:text-orange-700 dark:text-slate-300 dark:hover:bg-slate-800'
+              ? 'bg-[var(--bg-raised)] font-medium text-[var(--text-primary)]'
+              : 'font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)]'
           }`
         }
         onClick={() => {
           if (window.innerWidth < 1024) document.getElementById('sidebar-toggle')?.click();
         }}
       >
-        <div className="flex items-center gap-3">
-          <Icon size={18} className="opacity-75 group-hover:opacity-100" />
-          {label}
-        </div>
+        {({ isActive }) => (
+          <>
+            {isActive && (
+              <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[var(--accent)]" />
+            )}
+            <Icon
+              size={16}
+              strokeWidth={1.5}
+              className={isActive ? 'text-[var(--accent)] shrink-0' : 'text-[var(--text-muted)] shrink-0'}
+            />
+            <span className="truncate">{label}</span>
+          </>
+        )}
       </NavLink>
     );
   };
 
   return (
-    <div className="flex h-screen text-slate-900 dark:text-slate-100">
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-white/90 backdrop-blur dark:bg-slate-900/90 border-b border-orange-100 dark:border-slate-800 flex items-center justify-between px-4 z-50">
-        <span className="flex items-center gap-2 font-extrabold text-lg">
-          <img src="/logo.png?v=2" alt="Logo" className="h-9 w-9 rounded-xl object-contain bg-white p-1 shadow-md shadow-orange-500/20 ring-1 ring-orange-100" />
-          <span className="gradient-text">Thiện Bot Bán Hàng</span>
-        </span>
-        <button id="sidebar-toggle" className="p-2 -mr-2" onClick={() => document.body.classList.toggle('sidebar-open')}>
-          <ListChecks size={24} />
+    <div className="flex h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
+      {/* Mobile Header */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[var(--bg-card)] border-b border-[var(--border-hairline)] flex items-center justify-between px-4 z-50">
+        <Link to="/" className="flex items-center gap-2.5">
+          <img src="/logo.png?v=2" alt="Logo" className="h-8 w-8 rounded-lg object-contain bg-white border border-[var(--border-hairline)] p-0.5" />
+          <span className="text-[15px] font-semibold text-[var(--text-primary)]">Thiện Bot Bán Hàng</span>
+        </Link>
+        <button id="sidebar-toggle" className="btn-ghost btn-sm" onClick={() => document.body.classList.toggle('sidebar-open')}>
+          <Menu size={18} strokeWidth={1.5} />
         </button>
       </div>
 
-      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white/90 backdrop-blur dark:bg-slate-900/90 border-r border-orange-100 dark:border-slate-800 flex flex-col">
-        <div className="h-20 hidden lg:flex items-center px-5 border-b border-orange-100 dark:border-slate-800">
-          <Link to="/" className="flex items-center gap-3 group">
+      {/* Quiet Warm Sidebar */}
+      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-60 -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-[var(--bg-card)] border-r border-[var(--border-hairline)] flex flex-col">
+        <div className="h-16 hidden lg:flex items-center px-4 border-b border-[var(--border-hairline)]">
+          <Link to="/" className="flex items-center gap-2.5 min-w-0">
             <img
               src="/logo.png?v=2"
               alt="Logo"
-              className="h-12 w-12 rounded-2xl object-contain bg-white p-1 shadow-md shadow-orange-500/20 ring-2 ring-orange-100 transition-transform duration-300 group-hover:scale-105"
+              className="h-9 w-9 rounded-lg object-contain bg-white border border-[var(--border-hairline)] p-0.5 shrink-0"
             />
             <div className="leading-tight min-w-0">
-              <div className="gradient-text text-[15px] font-extrabold whitespace-nowrap">Thiện Bot Bán Hàng</div>
-              <div className="text-[11px] font-medium text-slate-500 whitespace-nowrap">DVHL Support & AI Hub</div>
+              <div className="text-[14.5px] font-semibold text-[var(--text-primary)] truncate">Thiện Bot Bán Hàng</div>
+              <div className="text-[11.5px] text-[var(--text-muted)] truncate">DVHL Support</div>
             </div>
           </Link>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-6 pt-20 lg:pt-4">
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 pt-20 lg:pt-4">
           <nav className="space-y-1">
             {MAIN_NAV.map((n) => (
               <NavItem key={n.to} {...n} />
             ))}
           </nav>
 
-          <nav className="space-y-1 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <nav className="space-y-1 pt-4 border-t border-[var(--border-hairline)]">
             {SECONDARY_NAV.map((n) => (
               <NavItem key={n.to} {...n} />
             ))}
           </nav>
         </div>
 
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800">
+        <div className="p-3 border-t border-[var(--border-hairline)]">
           <ThemeToggle />
         </div>
       </aside>
 
       <div
-        className="fixed inset-0 bg-slate-900/50 z-30 lg:hidden opacity-0 pointer-events-none transition-opacity overlay"
+        className="fixed inset-0 bg-[#1f1b16]/35 z-30 lg:hidden opacity-0 pointer-events-none transition-opacity overlay"
         onClick={() => document.body.classList.remove('sidebar-open')}
       />
 
       <main className="flex-1 overflow-y-auto pt-14 lg:pt-0">
-        <div className="max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8">
+        <div className="max-w-[1440px] mx-auto px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
         </div>
       </main>

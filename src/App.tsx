@@ -15,31 +15,36 @@ import { useStore } from './store/useStore';
 function WorkspaceLogin() {
   const [val, setVal] = useState('');
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-slate-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl shadow-orange-500/10 max-w-md w-full p-8 text-center border border-orange-100">
+    <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center p-4">
+      <div className="card max-w-sm w-full p-6 text-center">
         <img
           src="/logo.png?v=2"
           alt="Logo"
-          className="w-20 h-20 rounded-2xl object-contain bg-white p-2 shadow-lg shadow-orange-500/20 ring-2 ring-orange-100 mx-auto mb-5"
+          className="w-14 h-14 rounded-xl object-contain bg-white border border-[var(--border-hairline)] p-1 mx-auto mb-4"
         />
-        <h1 className="text-2xl font-extrabold text-slate-800 mb-2">Đăng nhập Không Gian</h1>
-        <p className="text-sm text-slate-500 mb-6">Mỗi nhân viên có một mã không gian làm việc riêng biệt. Hãy nhập mã của bạn để tiếp tục.</p>
-        <form onSubmit={(e) => {
-          e.preventDefault();
-          if (val.trim()) {
-            localStorage.setItem('dvhl_workspace', val.trim().toLowerCase());
-            window.location.reload();
-          }
-        }}>
+        <h1 className="text-lg font-semibold text-[var(--text-primary)] mb-1">Đăng nhập không gian làm việc</h1>
+        <p className="text-[13px] text-[var(--text-secondary)] mb-5">
+          Nhập mã nhân viên của bạn để mở dữ liệu riêng
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (val.trim()) {
+              localStorage.setItem('dvhl_workspace', val.trim().toLowerCase());
+              window.location.reload();
+            }
+          }}
+          className="space-y-3"
+        >
           <input
             type="text"
             autoFocus
-            placeholder="Nhập mã nhân viên (ví dụ: thienbbh)"
-            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all mb-4"
+            placeholder="Mã nhân viên (VD: thienbbh)"
+            className="input"
             value={val}
-            onChange={e => setVal(e.target.value)}
+            onChange={(e) => setVal(e.target.value)}
           />
-          <button type="submit" className="w-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-red-500 text-white font-semibold py-3 px-4 rounded-xl shadow-md shadow-orange-500/30 transition-all">
+          <button type="submit" className="btn-primary w-full">
             Vào làm việc
           </button>
         </form>
@@ -62,7 +67,11 @@ function App() {
   }
 
   if (!ready) {
-    return <div className="flex min-h-screen items-center justify-center text-slate-500">Đang tải dữ liệu...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-[var(--text-muted)]">
+        Đang tải dữ liệu
+      </div>
+    );
   }
 
   return (

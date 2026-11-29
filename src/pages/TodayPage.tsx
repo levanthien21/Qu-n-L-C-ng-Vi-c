@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useStore } from '../store/useStore';
 import { parseSheetData, SheetStats } from '../domain/sheetParser';
-import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Users, Activity, CheckCircle, Clock, CalendarDays } from 'lucide-react';
+import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Clock, CalendarDays } from 'lucide-react';
 import { Badge, ProgressBar } from '../components/ui';
 import { CustomerFormModal } from '../components/CustomerFormModal';
 import { SOPGuide } from '../components/SOPGuide';
@@ -328,10 +328,10 @@ export default function TodayPage() {
                         const behind = !isDone && (sopPct + 15 < timePercent);
                         
                         return (
-                          <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-700/50 rounded-lg p-2.5 shadow-sm">
-                             <div className="flex justify-between items-center text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">
+                          <div className="bg-[var(--bg-raised)]/60 border border-[var(--border-hairline)] rounded-lg p-2.5">
+                             <div className="flex justify-between items-center text-[11px] font-medium text-[var(--text-secondary)] mb-1.5">
                                <span>Tiến độ SOP ({stats.durationDays} ngày)</span>
-                               <span className={behind ? 'text-red-500' : 'text-emerald-600'}>{sopPct}% ({sopDone}/48)</span>
+                               <span className={`font-mono tabular-nums ${behind ? 'text-[#dc2626]' : 'text-[#15803d]'}`}>{sopPct}% ({sopDone}/48)</span>
                              </div>
                              <ProgressBar percent={sopPct} tone={behind ? 'red' : undefined} />
                              
@@ -398,131 +398,124 @@ export default function TodayPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">Bảng điều khiển trung tâm <span className="text-sm font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">Đồng bộ từ Google Sheet</span></h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="page-title">Bảng điều khiển</h1>
+          <p className="page-sub">Theo dõi tiến độ triển khai và đồng bộ trực tiếp từ Google Sheet</p>
+        </div>
         <div className="flex items-center gap-2">
           {!settings.googleScriptUrl && (
-             <Link to="/cai-dat" className="text-red-500 underline text-sm font-semibold">
-               ⚠️ Chưa cài đặt Cầu nối
-             </Link>
+            <Link to="/cai-dat" className="text-xs font-medium text-[#dc2626] underline">
+              Chưa cài đặt Google Sheet Webhook
+            </Link>
           )}
           <button className="btn-primary" onClick={() => setAddOpen(true)}>
-            <Plus size={16} /> Thêm khách hàng
+            <Plus size={16} strokeWidth={1.5} /> Thêm khách hàng
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="card p-4 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/50 flex items-center justify-center text-blue-600 dark:text-blue-400">
-            <Users size={24} />
-          </div>
-          <div>
-            <div className="text-sm font-medium text-slate-500">Tổng khách hàng</div>
-            <div className="text-2xl font-bold">{total}</div>
-          </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="card p-5">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">Tổng khách hàng</div>
+          <div className="mt-2 text-3xl font-medium tabular-nums text-[var(--text-primary)]">{total}</div>
+          <div className="mt-1 text-xs text-[var(--text-muted)]">Tất cả dự án đang quản lý</div>
         </div>
-        <div className="card p-4 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-900/50 flex items-center justify-center text-amber-600 dark:text-amber-400">
-            <Activity size={24} />
-          </div>
-          <div>
-            <div className="text-sm font-medium text-slate-500">Đang triển khai</div>
-            <div className="text-2xl font-bold">{inProgressCount}</div>
-          </div>
+        <div className="card p-5">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">Đang triển khai</div>
+          <div className="mt-2 text-3xl font-medium tabular-nums text-[var(--accent)]">{inProgressCount}</div>
+          <div className="mt-1 text-xs text-[var(--text-muted)]">{overdueCount > 0 ? `${overdueCount} khách cần xử lý gấp` : 'Đúng tiến độ'}</div>
         </div>
-        <div className="card p-4 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-            <CheckCircle size={24} />
-          </div>
-          <div>
-            <div className="text-sm font-medium text-slate-500">Đã hoàn thành</div>
-            <div className="text-2xl font-bold">{completedCount}</div>
-          </div>
+        <div className="card p-5">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">Đã hoàn thành</div>
+          <div className="mt-2 text-3xl font-medium tabular-nums text-[#15803d]">{completedCount}</div>
+          <div className="mt-1 text-xs text-[var(--text-muted)]">Đã nghiệm thu (DV – Done)</div>
         </div>
       </div>
 
-      <div className="card p-3 mb-6 flex flex-col sm:flex-row flex-wrap gap-3 items-center">
+      <div className="card p-3 flex flex-col sm:flex-row flex-wrap gap-2.5 items-center">
         <div className="relative flex-1 min-w-[200px] w-full">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} strokeWidth={1.5} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type="text"
-            placeholder="Tìm tên khách, ngành hàng..."
+            placeholder="Tìm khách hàng"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="input pl-9 py-2 w-full text-sm"
+            className="input pl-9 w-full"
           />
         </div>
-        
-        <div className="flex w-full sm:w-auto gap-3">
+
+        <div className="flex flex-wrap w-full sm:w-auto gap-2">
           <div className="relative">
-            <Filter size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <select 
-              value={filterStatus} 
-              onChange={(e) => setFilterStatus(e.target.value)} 
-              className="input pl-8 py-2 text-sm bg-slate-50 cursor-pointer hover:bg-white appearance-none pr-8"
+            <Filter size={14} strokeWidth={1.5} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="input pl-8 pr-7 cursor-pointer appearance-none w-auto"
             >
               <option value="ALL">Tất cả trạng thái</option>
-              {['DV-Gets', 'DV – CB Kiến Thức', 'DV – Test AI', 'DV – Actual Run', 'DV – Done'].map(s => (
+              {['DV-Gets', 'DV – CB Kiến Thức', 'DV – Test AI', 'DV – Actual Run', 'DV – Done'].map((s) => (
                 <option key={s} value={s}>{s} ({statusCounts[s] || 0})</option>
               ))}
             </select>
           </div>
 
           <div className="relative">
-            <Clock size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <select 
-              value={urgency} 
-              onChange={(e) => setUrgency(e.target.value)} 
-              className="input pl-8 py-2 text-sm bg-slate-50 cursor-pointer hover:bg-white appearance-none pr-8"
+            <Clock size={14} strokeWidth={1.5} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <select
+              value={urgency}
+              onChange={(e) => setUrgency(e.target.value)}
+              className="input pl-8 pr-7 cursor-pointer appearance-none w-auto"
             >
-              <option value="ALL">Mức độ gấp: Tất cả</option>
-              <option value="overdue">🔥 Quá hạn ({overdueCount})</option>
-              <option value="soon">⏰ Sắp đến hạn ({soonCount})</option>
-              <option value="meeting">📅 Có lịch hẹn ({meetingCount})</option>
+              <option value="ALL">Ưu tiên: Tất cả</option>
+              <option value="overdue">Quá hạn ({overdueCount})</option>
+              <option value="soon">Sắp đến hạn ({soonCount})</option>
+              <option value="meeting">Có lịch hẹn ({meetingCount})</option>
             </select>
           </div>
 
-          <select 
-            value={sortBy} 
-            onChange={(e) => setSortBy(e.target.value)} 
-            className="input py-2 text-sm bg-slate-50 cursor-pointer hover:bg-white w-[160px]"
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="input cursor-pointer w-auto"
           >
-            <option value="default">Mặc định</option>
+            <option value="default">Sắp xếp mặc định</option>
             <option value="deadline">Gần hạn nhất</option>
             <option value="name">Tên A → Z</option>
           </select>
 
           {(searchTerm || filterStatus !== 'ALL' || urgency !== 'ALL' || sortBy !== 'default') && (
-            <button 
-              className="btn-secondary px-3 py-2 shrink-0 text-sm" 
+            <button
+              className="btn-secondary btn-sm shrink-0"
               onClick={() => { setSearchTerm(''); setFilterStatus('ALL'); setUrgency('ALL'); setSortBy('default'); }}
               title="Xóa bộ lọc"
             >
-              <X size={16} />
+              <X size={15} strokeWidth={1.5} />
             </button>
           )}
         </div>
       </div>
 
-      <div className="mt-8">
-        <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-          <Activity className="text-amber-500" />
+      <div className="space-y-3">
+        <h2 className="text-[15px] font-semibold text-[var(--text-primary)] flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
           Khách hàng đang triển khai
+          <span className="text-xs font-mono text-[var(--text-muted)]">({activeCustomers.length})</span>
         </h2>
-        {renderTable(activeCustomers, "Không có khách hàng nào đang triển khai.")}
+        {renderTable(activeCustomers, 'Không có khách hàng nào đang triển khai')}
       </div>
 
       {completedList.length > 0 && (
-        <div className="mt-8 opacity-75 hover:opacity-100 transition-opacity">
-          <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-emerald-600">
-            <CheckCircle className="text-emerald-500" />
+        <div className="space-y-3 pt-2">
+          <h2 className="text-[15px] font-semibold text-[var(--text-primary)] flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#16a34a]" />
             Khách hàng đã hoàn thành (DV – Done)
+            <span className="text-xs font-mono text-[var(--text-muted)]">({completedList.length})</span>
           </h2>
-          {renderTable(completedList, "Chưa có khách hàng nào hoàn thành.", true)}
+          {renderTable(completedList, 'Chưa có khách hàng nào hoàn thành', true)}
         </div>
       )}
-      
+
       {addOpen && <CustomerFormModal onClose={() => setAddOpen(false)} />}
       {detailCustomerId && <CustomerDetailModal customerId={detailCustomerId} onClose={() => setDetailCustomerId(null)} />}
     </div>

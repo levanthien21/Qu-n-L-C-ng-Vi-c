@@ -1,30 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  CalendarDays,
-  CalendarPlus,
-  Check,
-  Clock,
-  Trash2,
-  Undo2,
-  BellRing,
-  AlertCircle,
-  CheckCircle2,
-} from 'lucide-react';
+import { Check, Clock, Trash2, Undo2, BellRing } from 'lucide-react';
 import DatePicker, { registerLocale } from 'react-datepicker';
 import { vi } from 'date-fns/locale/vi';
 import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
 import { getCustomerSummary, todayLocalKey } from '../domain/customerHelpers';
+import { Badge, type Tone } from '../components/ui';
 
 registerLocale('vi', vi);
 
-const MEETING_TYPES = [
-  { key: 'kickoff', label: 'Kick-off', cls: 'bg-red-100 text-red-700 border-red-200' },
-  { key: 'b2', label: 'Buổi 2 (HD)', cls: 'bg-orange-100 text-orange-700 border-orange-200' },
-  { key: 'test', label: 'Test AI', cls: 'bg-amber-100 text-amber-700 border-amber-200' },
-  { key: 'b3', label: 'Buổi 3 / Nghiệm thu', cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-  { key: 'care', label: 'Chăm sóc KH', cls: 'bg-indigo-100 text-indigo-700 border-indigo-200' },
-  { key: 'other', label: 'Khác', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+const MEETING_TYPES: { key: string; label: string; tone: Tone }[] = [
+  { key: 'kickoff', label: 'Kick-off', tone: 'red' },
+  { key: 'b2', label: 'Buổi 2 (HD)', tone: 'orange' },
+  { key: 'test', label: 'Test AI', tone: 'yellow' },
+  { key: 'b3', label: 'Buổi 3 / Nghiệm thu', tone: 'green' },
+  { key: 'care', label: 'Chăm sóc KH', tone: 'blue' },
+  { key: 'other', label: 'Khác', tone: 'slate' },
 ];
 
 const typeOf = (k?: string) => MEETING_TYPES.find((t) => t.key === k) || MEETING_TYPES[5];
@@ -39,10 +30,10 @@ function countdown(dateStr: string) {
   const hours = Math.floor(mins / 60);
   const days = Math.floor(hours / 24);
   const txt = days >= 1 ? `${days} ngày` : hours >= 1 ? `${hours}g ${mins % 60}p` : `${mins} phút`;
-  if (diff < 0) return { text: `Đã qua ${txt}`, tone: 'text-red-600 font-semibold', overdue: true };
-  if (days === 0 && hours < 3) return { text: `Sắp tới · còn ${txt}`, tone: 'text-red-600 font-bold animate-pulse', overdue: false };
-  if (days === 0) return { text: `Hôm nay · còn ${txt}`, tone: 'text-orange-600 font-bold', overdue: false };
-  return { text: `Còn ${txt}`, tone: 'text-emerald-600 font-semibold', overdue: false };
+  if (diff < 0) return { text: `Đã qua ${txt}`, tone: 'text-[#dc2626]', overdue: true };
+  if (days === 0 && hours < 3) return { text: `Còn ${txt}`, tone: 'text-[#dc2626] font-medium', overdue: false };
+  if (days === 0) return { text: `Hôm nay · còn ${txt}`, tone: 'text-[var(--accent)] font-medium', overdue: false };
+  return { text: `Còn ${txt}`, tone: 'text-[var(--text-secondary)]', overdue: false };
 }
 
 export default function SchedulePage() {
@@ -50,7 +41,6 @@ export default function SchedulePage() {
   const settings = useStore((s) => s.settings);
   const updateCustomer = useStore((s) => s.updateCustomer);
 
-  // Tách riêng nhóm Đang triển khai (mặc định) và Đã hoàn thành để không bị rối khi đặt lịch
   const { activeCustomers, doneCustomers } = useMemo(() => {
     const active: typeof customers = [];
     const done: typeof customers = [];
@@ -117,7 +107,7 @@ export default function SchedulePage() {
     if (!customer || !date) return;
 
     if (date.getTime() < Date.now() - 60000) {
-      alert('Không thể đặt lịch ở ngày/giờ trong quá khứ. Vui lòng chọn thời điểm trong tương lai!');
+      alert('Không thể đặt lịch ở thời điểm trong quá khứ');
       return;
     }
 
@@ -174,7 +164,7 @@ export default function SchedulePage() {
 
   const remindNow = async (customerName: string, mDate: string, mNote: string) => {
     if (!settings.telegramToken || !settings.telegramChatId) {
-      alert('Bạn chưa cấu hình Telegram Bot trong Cài đặt.');
+      alert('Bạn chưa cấu hình Telegram Bot trong Cài đặt');
       return;
     }
     const timeStr = new Date(mDate).toLocaleString('vi-VN', {
@@ -189,60 +179,48 @@ export default function SchedulePage() {
       settings.telegramChatId,
       `🔔 <b>NHẮC LỊCH HỌP</b>\nKhách hàng: <b>${customerName}</b>\nNội dung: ${mNote}\nThời gian: ${timeStr}`,
     );
-    alert('Đã gửi nhắc lịch sang Telegram!');
+    alert('Đã gửi nhắc lịch sang Telegram');
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <CalendarDays className="text-orange-500" size={22} />
-            Trung tâm Lịch họp & Đặt lịch
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Đặt lịch nhanh cho khách đang triển khai (hoặc chọn nhóm khách đã hoàn thành khi cần) — tự động nhắc Telegram trước 30p, 10p và đúng giờ.
-          </p>
-        </div>
+    <div className="space-y-6 pb-12">
+      <div>
+        <h1 className="page-title">Lịch họp và đặt lịch</h1>
+        <p className="page-sub">Đặt lịch hẹn với khách hàng và tự động nhắc Telegram trước 30 phút, 10 phút và đúng giờ</p>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <button onClick={() => setTab('today')} className={`card p-3.5 text-left transition-all ${tab === 'today' ? 'ring-2 ring-orange-400' : ''}`}>
-          <div className="text-xs text-slate-500 flex items-center gap-1.5"><Clock size={13} className="text-orange-500" /> Hôm nay</div>
-          <div className="text-2xl font-extrabold text-orange-600 mt-1">{stats.today.length}</div>
-        </button>
-        <button onClick={() => setTab('upcoming')} className={`card p-3.5 text-left transition-all ${tab === 'upcoming' ? 'ring-2 ring-orange-400' : ''}`}>
-          <div className="text-xs text-slate-500 flex items-center gap-1.5"><CalendarDays size={13} className="text-indigo-500" /> Sắp tới</div>
-          <div className="text-2xl font-extrabold text-indigo-600 mt-1">{stats.upcoming.length}</div>
-        </button>
-        <button onClick={() => setTab('overdue')} className={`card p-3.5 text-left transition-all ${tab === 'overdue' ? 'ring-2 ring-red-400' : ''}`}>
-          <div className="text-xs text-slate-500 flex items-center gap-1.5"><AlertCircle size={13} className="text-red-500" /> Quá hạn chưa tick</div>
-          <div className="text-2xl font-extrabold text-red-600 mt-1">{stats.overdue.length}</div>
-        </button>
-        <button onClick={() => setTab('done')} className={`card p-3.5 text-left transition-all ${tab === 'done' ? 'ring-2 ring-emerald-400' : ''}`}>
-          <div className="text-xs text-slate-500 flex items-center gap-1.5"><CheckCircle2 size={13} className="text-emerald-500" /> Đã hoàn thành</div>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-1">{stats.done.length}</div>
-        </button>
+      {/* Clean Stat Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { key: 'today', label: 'Hôm nay', value: stats.today.length, color: 'text-[var(--accent)]' },
+          { key: 'upcoming', label: 'Sắp tới', value: stats.upcoming.length, color: 'text-[var(--text-primary)]' },
+          { key: 'overdue', label: 'Quá hạn chưa tick', value: stats.overdue.length, color: stats.overdue.length ? 'text-[#dc2626]' : 'text-[var(--text-primary)]' },
+          { key: 'done', label: 'Đã hoàn thành', value: stats.done.length, color: 'text-[#15803d]' },
+        ].map((item) => (
+          <button
+            key={item.key}
+            onClick={() => setTab(item.key as any)}
+            className={`card p-4 text-left ${tab === item.key ? 'border-[var(--accent)]' : ''}`}
+          >
+            <div className="text-xs font-medium text-[var(--text-secondary)]">{item.label}</div>
+            <div className={`mt-1.5 text-2xl font-medium tabular-nums ${item.color}`}>{item.value}</div>
+          </button>
+        ))}
       </div>
 
       {/* Quick Schedule Form */}
-      <form onSubmit={handleAdd} className="card relative z-20 p-4 border-orange-200/80 space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
+      <form onSubmit={handleAdd} className="card relative z-20 p-5 space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <CalendarPlus size={16} className="text-orange-500" /> Đặt lịch hẹn nhanh
-            </h2>
-
-            {/* Segmented switch: Active vs Done customers */}
-            <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200/80 dark:border-slate-700">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Đặt lịch hẹn mới</h2>
+            <div className="inline-flex rounded-lg bg-[var(--bg-raised)] p-0.5">
               <button
                 type="button"
                 onClick={() => setCustomerGroup('active')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                   customerGroup === 'active'
-                    ? 'bg-white dark:bg-slate-700 text-orange-600 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-700'
+                    ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
+                    : 'text-[var(--text-secondary)]'
                 }`}
               >
                 Đang triển khai ({activeCustomers.length})
@@ -250,10 +228,10 @@ export default function SchedulePage() {
               <button
                 type="button"
                 onClick={() => setCustomerGroup('done')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                   customerGroup === 'done'
-                    ? 'bg-white dark:bg-slate-700 text-emerald-600 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-700'
+                    ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
+                    : 'text-[var(--text-secondary)]'
                 }`}
               >
                 Đã hoàn thành ({doneCustomers.length})
@@ -263,13 +241,13 @@ export default function SchedulePage() {
 
           <div className="flex flex-wrap gap-1.5">
             {nowHour < 14 && (
-              <button type="button" onClick={() => quickPick(0, 14)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Hôm nay 14:00</button>
+              <button type="button" onClick={() => quickPick(0, 14)} className="btn-secondary btn-sm font-mono">Hôm nay 14:00</button>
             )}
             {nowHour < 16 && (
-              <button type="button" onClick={() => quickPick(0, 16)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Hôm nay 16:00</button>
+              <button type="button" onClick={() => quickPick(0, 16)} className="btn-secondary btn-sm font-mono">Hôm nay 16:00</button>
             )}
-            <button type="button" onClick={() => quickPick(1, 9)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Ngày mai 09:00</button>
-            <button type="button" onClick={() => quickPick(1, 14)} className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100">Ngày mai 14:00</button>
+            <button type="button" onClick={() => quickPick(1, 9)} className="btn-secondary btn-sm font-mono">Mai 09:00</button>
+            <button type="button" onClick={() => quickPick(1, 14)} className="btn-secondary btn-sm font-mono">Mai 14:00</button>
           </div>
         </div>
 
@@ -283,7 +261,7 @@ export default function SchedulePage() {
             >
               {selectableCustomers.length === 0 && (
                 <option value="">
-                  {customerGroup === 'active' ? '(Không có khách đang triển khai)' : '(Chưa có khách đã hoàn thành)'}
+                  {customerGroup === 'active' ? 'Không có khách đang triển khai' : 'Chưa có khách đã hoàn thành'}
                 </option>
               )}
               {selectableCustomers.map((c) => (
@@ -312,7 +290,7 @@ export default function SchedulePage() {
               filterTime={(time) => time.getTime() > Date.now()}
               portalId="root"
               popperClassName="!z-[9999]"
-              placeholderText="Chọn ngày & giờ họp..."
+              placeholderText="Chọn ngày và giờ"
               className="input w-full"
             />
           </div>
@@ -320,7 +298,7 @@ export default function SchedulePage() {
             <input
               type="text"
               className="input"
-              placeholder="Ghi chú / link họp..."
+              placeholder="Ghi chú"
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -334,22 +312,20 @@ export default function SchedulePage() {
       </form>
 
       {/* Meetings List */}
-      <div className="card p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold text-sm text-slate-700 dark:text-slate-200">
-            {tab === 'today' && `Lịch họp hôm nay (${list.length})`}
-            {tab === 'upcoming' && `Tất cả lịch sắp tới (${list.length})`}
-            {tab === 'overdue' && `Lịch quá hạn chưa hoàn thành (${list.length})`}
-            {tab === 'done' && `Lịch sử đã hoàn thành (${list.length})`}
-          </h3>
-        </div>
+      <div className="card p-5 space-y-3">
+        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+          {tab === 'today' && `Lịch họp hôm nay (${list.length})`}
+          {tab === 'upcoming' && `Tất cả lịch sắp tới (${list.length})`}
+          {tab === 'overdue' && `Lịch quá hạn chưa hoàn thành (${list.length})`}
+          {tab === 'done' && `Lịch sử đã hoàn thành (${list.length})`}
+        </h3>
 
         {list.length === 0 ? (
-          <div className="py-10 text-center text-sm text-slate-400">
-            Không có lịch hẹn nào trong mục này.
+          <div className="py-10 text-center text-sm text-[var(--text-muted)]">
+            Không có lịch hẹn trong mục này
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="divide-y divide-[var(--border-hairline)]">
             {list.map((m) => {
               const t = typeOf(m.type);
               const cd = countdown(m.date);
@@ -357,64 +333,51 @@ export default function SchedulePage() {
               return (
                 <div
                   key={`${m.customerId}-${m.id}`}
-                  className={`flex flex-wrap sm:flex-nowrap items-center gap-3 rounded-xl border p-3 bg-white dark:bg-slate-800/80 transition-all hover:shadow-md ${
-                    m.done
-                      ? 'opacity-70 border-slate-200 dark:border-slate-700'
-                      : cd.overdue
-                        ? 'border-red-200 bg-red-50/30 dark:border-red-900/50'
-                        : 'border-orange-200/70 dark:border-slate-700'
-                  }`}
+                  className={`py-3 flex flex-wrap sm:flex-nowrap items-center gap-3 ${m.done ? 'opacity-65' : ''}`}
                 >
-                  <div
-                    className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-white shadow-sm ${
-                      m.done
-                        ? 'bg-slate-400'
-                        : cd.overdue
-                          ? 'bg-gradient-to-br from-red-500 to-rose-600'
-                          : 'bg-gradient-to-br from-orange-500 to-red-500'
-                    }`}
-                  >
-                    <span className="text-[10px] font-semibold uppercase leading-none">Th{d.getMonth() + 1}</span>
-                    <span className="text-lg font-extrabold leading-tight">{pad(d.getDate())}</span>
+                  <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg bg-[var(--bg-raised)] border border-[var(--border-hairline)] font-mono">
+                    <span className="text-[10px] text-[var(--text-muted)] leading-none">Th{d.getMonth() + 1}</span>
+                    <span className="text-base font-semibold text-[var(--text-primary)] leading-tight">{pad(d.getDate())}</span>
                   </div>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-slate-800 dark:text-slate-100">{m.customerName}</span>
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${t.cls}`}>{t.label}</span>
-                      <span className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        <Clock size={12} /> {pad(d.getHours())}:{pad(d.getMinutes())}
+                      <span className="font-medium text-sm text-[var(--text-primary)]">{m.customerName}</span>
+                      <Badge tone={t.tone}>{t.label}</Badge>
+                      <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--text-secondary)]">
+                        <Clock size={12} strokeWidth={1.5} className="text-[var(--text-muted)]" />
+                        {pad(d.getHours())}:{pad(d.getMinutes())}
                       </span>
                       {!m.done && <span className={`text-xs ${cd.tone}`}>{cd.text}</span>}
                     </div>
-                    <div className={`mt-1 text-sm ${m.done ? 'line-through text-slate-400' : 'text-slate-600 dark:text-slate-300'}`}>
+                    <div className={`mt-0.5 text-[13px] ${m.done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-secondary)]'}`}>
                       {m.note}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     {!m.done && (
                       <button
-                        title="Bắn nhắc lịch qua Telegram ngay"
+                        title="Nhắc qua Telegram"
                         onClick={() => remindNow(m.customerName, m.date, m.note)}
-                        className="rounded-lg p-2 text-blue-600 bg-blue-50 hover:bg-blue-100"
+                        className="btn-ghost btn-sm !p-2"
                       >
-                        <BellRing size={15} />
+                        <BellRing size={15} strokeWidth={1.5} />
                       </button>
                     )}
                     <button
-                      title={m.done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã họp xong'}
+                      title={m.done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã họp'}
                       onClick={() => toggleDone(m.customerId, m.id)}
-                      className="rounded-lg p-2 text-emerald-600 bg-emerald-50 hover:bg-emerald-100"
+                      className="btn-ghost btn-sm !p-2"
                     >
-                      {m.done ? <Undo2 size={15} /> : <Check size={15} />}
+                      {m.done ? <Undo2 size={15} strokeWidth={1.5} /> : <Check size={15} strokeWidth={1.5} className="text-[#16a34a]" />}
                     </button>
                     <button
                       title="Xóa lịch hẹn"
                       onClick={() => deleteMeeting(m.customerId, m.id)}
-                      className="rounded-lg p-2 text-red-500 bg-red-50 hover:bg-red-100"
+                      className="btn-ghost btn-sm !p-2 hover:text-[#dc2626]"
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={15} strokeWidth={1.5} />
                     </button>
                   </div>
                 </div>

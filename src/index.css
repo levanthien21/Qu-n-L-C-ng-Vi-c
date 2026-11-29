@@ -3,129 +3,269 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-page: #f7f4ee;
+  --bg-card: #fdfbf7;
+  --bg-raised: #efe9df;
+  --border-hairline: rgba(31, 27, 22, 0.09);
+  --border-strong: rgba(31, 27, 22, 0.16);
+  --text-primary: #1f1b16;
+  --text-secondary: #5e554a;
+  --text-muted: #7b7266;
+  --accent: #d9531e;
+  --accent-hover: #bd4314;
+  --accent-soft: rgba(217, 83, 30, 0.1);
+}
+
+html.dark {
+  --bg-page: #161513;
+  --bg-card: #1c1a18;
+  --bg-raised: #262421;
+  --border-hairline: rgba(239, 233, 222, 0.09);
+  --border-strong: rgba(239, 233, 222, 0.16);
+  --text-primary: #efe9de;
+  --text-secondary: #aaa398;
+  --text-muted: #8a847a;
+  --accent: #e86b35;
+  --accent-hover: #d9531e;
+  --accent-soft: rgba(232, 107, 53, 0.14);
+}
+
 @layer base {
   html {
-    @apply bg-orange-50/40 text-slate-800 scroll-smooth;
-    background-image:
-      radial-gradient(900px 500px at 100% -10%, rgba(255, 138, 61, 0.14), transparent 60%),
-      radial-gradient(700px 420px at -10% 110%, rgba(255, 106, 19, 0.10), transparent 60%);
-    background-attachment: fixed;
-  }
-  html.dark {
-    @apply bg-slate-950 text-slate-100;
-    background-image:
-      radial-gradient(900px 500px at 100% -10%, rgba(255, 106, 19, 0.16), transparent 60%),
-      radial-gradient(700px 420px at -10% 110%, rgba(255, 138, 61, 0.10), transparent 60%);
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    scroll-behavior: smooth;
   }
   body {
     @apply min-h-screen antialiased;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
   }
   a {
     @apply text-inherit;
   }
-  ::-webkit-scrollbar { width: 9px; height: 9px; }
-  ::-webkit-scrollbar-thumb { @apply rounded-full bg-orange-300/60 hover:bg-orange-400; }
-  ::-webkit-scrollbar-track { background: transparent; }
+  .font-mono,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(31, 27, 22, 0.18);
+    border-radius: 9999px;
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background-color: rgba(239, 233, 222, 0.18);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-orange-100 bg-white/90 shadow-sm backdrop-blur transition-all duration-300 dark:border-slate-800 dark:bg-slate-900/90;
-    animation: fadeUp .55s cubic-bezier(.22, 1, .36, 1) both;
-  }
-  .card:hover {
-    @apply shadow-lg shadow-orange-500/10;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(31, 27, 22, 0.04);
+    transition: border-color 160ms ease, background-color 160ms ease;
   }
   .input {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-500/30 disabled:cursor-not-allowed disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 dark:disabled:bg-slate-800/50;
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-card);
+    padding: 8px 12px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-primary);
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .input::placeholder {
+    color: var(--text-muted);
+  }
+  .input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .input:disabled {
+    background-color: var(--bg-raised);
+    color: var(--text-muted);
+    cursor: not-allowed;
   }
   .label {
-    @apply mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300;
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 font-medium disabled:cursor-not-allowed disabled:opacity-50;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13.5px;
+    line-height: 18px;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
   }
   .btn-primary {
-    @apply btn bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/30 hover:-translate-y-0.5 hover:from-orange-600 hover:to-red-500 hover:shadow-lg hover:shadow-orange-500/40;
+    @apply btn;
+    background-color: var(--accent);
+    color: #ffffff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
   }
   .btn-secondary {
-    @apply btn border border-orange-200 bg-white text-slate-700 hover:border-orange-300 hover:bg-orange-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700;
+    @apply btn;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--bg-raised);
   }
   .btn-danger {
-    @apply btn bg-red-600 text-white hover:bg-red-700;
+    @apply btn;
+    background-color: #dc2626;
+    color: #ffffff;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background-color: #b91c1c;
   }
   .btn-ghost {
-    @apply btn text-slate-600 hover:bg-orange-50 dark:text-slate-300 dark:hover:bg-slate-800;
+    @apply btn;
+    color: var(--text-secondary);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background-color: var(--bg-raised);
+    color: var(--text-primary);
   }
   .btn-sm {
-    @apply px-2.5 py-1.5 text-xs;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    line-height: 16px;
+    border-radius: 6px;
   }
   .section-title {
-    @apply mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .page-title {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .page-sub {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--text-secondary);
   }
   .gradient-text {
-    @apply bg-gradient-to-r from-orange-500 via-orange-600 to-red-500 bg-clip-text text-transparent;
-  }
-  .hero-banner {
-    @apply relative overflow-hidden rounded-2xl border border-orange-100 shadow-lg shadow-orange-500/10;
-    animation: fadeUp .6s cubic-bezier(.22, 1, .36, 1) both;
-  }
-  .shimmer-bar {
-    background-image: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 100%);
-    background-size: 200% 100%;
-    animation: shimmer 2.2s linear infinite;
+    color: var(--text-primary);
   }
 }
 
-/* Hiệu ứng xuất hiện cho hàng bảng + modal */
-tbody tr { animation: fadeIn .45s ease-out both; }
-tbody tr:hover { background-color: rgba(255, 106, 19, 0.045); }
-.fixed.inset-0 > div { animation: popIn .35s cubic-bezier(.22, 1, .36, 1) both; }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+tbody tr {
+  transition: background-color 120ms ease;
+}
+tbody tr:hover {
+  background-color: rgba(31, 27, 22, 0.025);
+}
+html.dark tbody tr:hover {
+  background-color: rgba(239, 233, 222, 0.03);
 }
 
-
-/* Tùy chỉnh DatePicker sang màu cam thương hiệu */
-.react-datepicker-wrapper { width: 100%; }
-.react-datepicker-popper { z-index: 9999 !important; }
+/* DatePicker — Warm Neutral theme */
+.react-datepicker-wrapper {
+  width: 100%;
+}
+.react-datepicker-popper {
+  z-index: 9999 !important;
+}
 .react-datepicker {
-  @apply border border-orange-100 bg-white shadow-xl shadow-orange-500/10 font-sans rounded-xl dark:bg-slate-900 dark:border-slate-700;
+  border: 1px solid var(--border-strong) !important;
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  font-family: 'Instrument Sans', sans-serif !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 28px rgba(31, 27, 22, 0.12) !important;
 }
 .react-datepicker__header {
-  @apply bg-orange-50/80 border-b border-orange-100 dark:bg-slate-800 dark:border-slate-700 rounded-t-xl pt-3;
+  background-color: var(--bg-raised) !important;
+  border-bottom: 1px solid var(--border-hairline) !important;
+  border-top-left-radius: 12px !important;
+  border-top-right-radius: 12px !important;
+  padding-top: 10px !important;
 }
-.react-datepicker__current-month, .react-datepicker-time__header, .react-datepicker-year-header {
-  @apply text-orange-800 dark:text-orange-300 font-bold text-sm;
+.react-datepicker__current-month,
+.react-datepicker-time__header,
+.react-datepicker-year-header {
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
 }
 .react-datepicker__day-name {
-  @apply text-orange-600/70 dark:text-orange-400/70 font-semibold w-8;
+  color: var(--text-muted) !important;
+  font-weight: 500 !important;
+  width: 2rem !important;
 }
 .react-datepicker__day {
-  @apply text-slate-700 dark:text-slate-200 w-8 rounded-lg hover:bg-orange-100 dark:hover:bg-slate-700 transition-colors;
+  color: var(--text-primary) !important;
+  width: 2rem !important;
+  border-radius: 6px !important;
 }
-.react-datepicker__day--selected, .react-datepicker__day--in-selecting-range, .react-datepicker__day--in-range, .react-datepicker__month-text--selected, .react-datepicker__quarter-text--selected, .react-datepicker__year-text--selected {
-  @apply bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/30 hover:bg-orange-600 hover:text-white rounded-lg font-bold;
+.react-datepicker__day:hover {
+  background-color: var(--bg-raised) !important;
 }
+.react-datepicker__day--selected,
 .react-datepicker__day--keyboard-selected {
-  @apply bg-orange-200 text-orange-800 dark:bg-slate-700 dark:text-orange-300 rounded-lg;
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
 }
 .react-datepicker__day--disabled {
-  @apply opacity-25 cursor-not-allowed hover:bg-transparent !important;
+  opacity: 0.25 !important;
+  cursor: not-allowed !important;
+}
+.react-datepicker__time-container {
+  border-left: 1px solid var(--border-hairline) !important;
+  width: 96px !important;
+}
+.react-datepicker__time-container .react-datepicker__time {
+  background-color: var(--bg-card) !important;
+}
+.react-datepicker__time-list-item {
+  height: auto !important;
+  padding: 6px 8px !important;
+  font-size: 13px !important;
+  color: var(--text-primary) !important;
+}
+.react-datepicker__time-list-item:hover {
+  background-color: var(--bg-raised) !important;
+}
+.react-datepicker__time-list-item--selected {
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
 }
 .react-datepicker__time-list-item--disabled {
   display: none !important;
-}
-.react-datepicker__time-container {
-  @apply border-l border-orange-100 dark:border-slate-700 w-24;
-}
-.react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box ul.react-datepicker__time-list li.react-datepicker__time-list-item {
-  @apply h-auto py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-orange-50 dark:hover:bg-slate-700 transition-colors;
-}
-.react-datepicker__time-container .react-datepicker__time .react-datepicker__time-box ul.react-datepicker__time-list li.react-datepicker__time-list-item--selected {
-  @apply bg-orange-500 text-white font-bold;
-}
-.react-datepicker-popper[data-placement^=bottom] .react-datepicker__triangle::before, .react-datepicker-popper[data-placement^=bottom] .react-datepicker__triangle::after {
-  @apply border-b-white dark:border-b-slate-900;
 }

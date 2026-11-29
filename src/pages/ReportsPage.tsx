@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
-  FileText,
   Copy,
   Check,
   SendHorizontal,
-  Sparkles,
   Plus,
   Trash2,
   CheckCircle2,
   Circle,
   Settings2,
   Wand2,
+  Bot,
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { buildAutoReport, type ReportKind } from '../utils/reportBuilder';
@@ -20,10 +19,10 @@ import { sendTelegramMessage } from '../utils/telegram';
 import type { DailyPlanItem } from '../domain/types';
 
 const REPORT_TABS: { key: ReportKind; label: string; sub: string }[] = [
-  { key: 'morning', label: '☀️ Báo cáo Sáng', sub: '09:00 hàng ngày' },
-  { key: 'evening', label: '🌆 Báo cáo Chiều', sub: '17:30 tổng kết ngày' },
-  { key: 'weekly', label: '📅 Báo cáo Tuần', sub: 'Thứ 7 cuối tuần' },
-  { key: 'monthly', label: '📊 Báo cáo Tháng', sub: 'Cuối tháng' },
+  { key: 'morning', label: 'Báo cáo sáng', sub: '09:00 hàng ngày' },
+  { key: 'evening', label: 'Báo cáo chiều', sub: '17:30 tổng kết ngày' },
+  { key: 'weekly', label: 'Báo cáo tuần', sub: 'Thứ 7 cuối tuần' },
+  { key: 'monthly', label: 'Báo cáo tháng', sub: 'Cuối tháng' },
 ];
 
 export default function ReportsPage() {
@@ -93,11 +92,11 @@ export default function ReportsPage() {
         suggestions.push(`Họp ${m.date.slice(11, 16)} với ${c.name}: ${m.note}`);
       }
       if (!s.isDone && s.remainingDays !== null && s.remainingDays <= 5) {
-        suggestions.push(`Đẩy tiến độ & rà soát SOP cho ${c.name} (${s.remainingDays < 0 ? `trễ ${-s.remainingDays} ngày` : `còn ${s.remainingDays} ngày`})`);
+        suggestions.push(`Đẩy tiến độ và rà soát SOP cho ${c.name} (${s.remainingDays < 0 ? `trễ ${-s.remainingDays} ngày` : `còn ${s.remainingDays} ngày`})`);
       }
     }
     if (suggestions.length === 0) {
-      alert('Không tìm thấy lịch họp hôm nay hoặc khách sắp đến hạn để gợi ý.');
+      alert('Không tìm thấy lịch họp hôm nay hoặc khách sắp đến hạn để gợi ý');
       return;
     }
     const existingTexts = new Set(todayPlans.map((p) => p.text));
@@ -122,12 +121,12 @@ export default function ReportsPage() {
         [kind]: templateDraft,
       },
     });
-    alert('Đã lưu Form báo cáo mẫu!');
+    alert('Đã lưu form báo cáo mẫu');
   };
 
   const generateWithAI = async () => {
     if (!settings.geminiApiKey) {
-      alert('Vui lòng nhập Gemini API Key trong mục Cài đặt hoặc Trợ lý AI để dùng tính năng viết báo cáo bằng AI.');
+      alert('Vui lòng nhập Gemini API Key trong mục Cài đặt hoặc Trợ lý AI');
       return;
     }
     setLoadingAI(true);
@@ -137,8 +136,8 @@ export default function ReportsPage() {
       const tabLabel = REPORT_TABS.find((t) => t.key === kind)?.label || kind;
 
       const prompt = customForm
-        ? `Hãy điền đầy đủ dữ liệu thật vào đúng FORM BÁO CÁO MẪU bên dưới cho "${tabLabel}". Giữ nguyên cấu trúc, bố cục và phong cách của form mẫu. Chỉ trả về nội dung tin nhắn báo cáo hoàn chỉnh để copy gửi ngay.\n\n=== FORM MẪU CỦA TÔI ===\n${customForm}\n\n=== DỮ LIỆU THẬT HIỆN TẠI ===\n${ctx}`
-        : `Hãy viết "${tabLabel}" dạng tin nhắn chuyên nghiệp, ngắn gọn, rõ ràng để gửi nhóm Zalo/Telegram dựa trên dữ liệu thật bên dưới. Chỉ trả về nội dung tin nhắn báo cáo.\n\n=== DỮ LIỆU THẬT HIỆN TẠI ===\n${ctx}`;
+        ? `Hãy điền đầy đủ dữ liệu thật vào đúng FORM BÁO CÁO MẪU bên dưới cho "${tabLabel}". Giữ nguyên cấu trúc form mẫu, không dùng Markdown. Chỉ trả về nội dung tin nhắn báo cáo hoàn chỉnh để copy gửi ngay.\n\n=== FORM MẪU ===\n${customForm}\n\n=== DỮ LIỆU THẬT ===\n${ctx}`
+        : `Hãy viết "${tabLabel}" dạng tin nhắn sạch (không Markdown), ngắn gọn, rõ ràng để gửi nhóm Zalo/Telegram dựa trên dữ liệu thật bên dưới.\n\n=== DỮ LIỆU THẬT ===\n${ctx}`;
 
       const result = await callGemini({
         apiKey: settings.geminiApiKey,
@@ -161,38 +160,33 @@ export default function ReportsPage() {
 
   const handleSendTelegram = async () => {
     if (!settings.telegramToken || !settings.telegramChatId) {
-      alert('Bạn chưa cấu hình Bot Telegram trong mục Cài đặt.');
+      alert('Bạn chưa cấu hình Bot Telegram trong mục Cài đặt');
       return;
     }
     await sendTelegramMessage(settings.telegramToken, settings.telegramChatId, reportText);
-    alert('Đã gửi báo cáo lên Telegram thành công!');
+    alert('Đã gửi báo cáo lên Telegram');
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 pb-12">
       <div>
-        <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-          <FileText className="text-orange-500" size={22} />
-          Kế hoạch Ngày & Tạo Báo cáo Tự động
-        </h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Lập việc đề ra đầu ngày, tick hoàn thành cuối ngày — tổng hợp báo cáo Sáng (9h), Chiều (17h30), Tuần (T7) và Tháng chỉ bằng 1 click.
-        </p>
+        <h1 className="page-title">Kế hoạch ngày và báo cáo</h1>
+        <p className="page-sub">Lập việc đề ra đầu ngày, tick hoàn thành cuối ngày và tạo báo cáo Sáng, Chiều, Tuần, Tháng</p>
       </div>
 
       {/* Daily Plan Section */}
-      <div className="card p-4 space-y-3 border-orange-200/70">
+      <div className="card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100">
-              📋 Công việc đề ra hôm nay ({todayKey}) — Đã xong {todayPlans.filter((p) => p.done).length}/{todayPlans.length}
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Công việc hôm nay <span className="font-mono text-xs text-[var(--text-muted)]">({todayKey} · {todayPlans.filter((p) => p.done).length}/{todayPlans.length} xong)</span>
             </h2>
-            <p className="text-xs text-slate-500">
-              Dữ liệu này tự động đổ vào Báo cáo Sáng (9h) và đối chiếu kết quả trong Báo cáo Chiều (17h30).
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              Dữ liệu tự động tổng hợp vào Báo cáo sáng (09:00) và đối chiếu kết quả ở Báo cáo chiều (17:30)
             </p>
           </div>
-          <button onClick={autoSuggestPlans} className="btn-secondary btn-sm flex items-center gap-1.5">
-            <Wand2 size={13} className="text-orange-500" /> Gợi ý tự động từ lịch & khách gấp
+          <button onClick={autoSuggestPlans} className="btn-secondary btn-sm">
+            <Wand2 size={14} strokeWidth={1.5} /> Gợi ý từ lịch và khách gấp
           </button>
         </div>
 
@@ -200,37 +194,31 @@ export default function ReportsPage() {
           <input
             type="text"
             className="input flex-1"
-            placeholder="Nhập việc cần làm hôm nay (VD: Gửi kịch bản test cho chị Tú, họp Kick-off 14h...)"
+            placeholder="Thêm công việc trong ngày"
             value={newPlan}
             onChange={(e) => setNewPlan(e.target.value)}
           />
-          <button type="submit" disabled={!newPlan.trim()} className="btn-primary flex items-center gap-1">
-            <Plus size={15} /> Thêm
+          <button type="submit" disabled={!newPlan.trim()} className="btn-primary">
+            <Plus size={15} strokeWidth={1.5} /> Thêm
           </button>
         </form>
 
         {todayPlans.length > 0 && (
-          <div className="space-y-1.5 pt-1">
+          <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] pt-1">
             {todayPlans.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2"
-              >
-                <button
-                  onClick={() => togglePlan(p.id)}
-                  className="flex items-center gap-2.5 text-left flex-1 min-w-0"
-                >
+              <div key={p.id} className="flex items-center justify-between gap-2 py-2.5">
+                <button onClick={() => togglePlan(p.id)} className="flex items-center gap-2.5 text-left flex-1 min-w-0">
                   {p.done ? (
-                    <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
+                    <CheckCircle2 size={18} strokeWidth={1.5} className="text-[#16a34a] shrink-0" />
                   ) : (
-                    <Circle size={18} className="text-slate-400 shrink-0" />
+                    <Circle size={18} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0" />
                   )}
-                  <span className={`text-sm ${p.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}`}>
+                  <span className={`text-sm ${p.done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
                     {p.text}
                   </span>
                 </button>
-                <button onClick={() => deletePlan(p.id)} className="text-slate-400 hover:text-red-500 p-1">
-                  <Trash2 size={14} />
+                <button onClick={() => deletePlan(p.id)} className="btn-ghost btn-sm !p-1.5 hover:text-[#dc2626]">
+                  <Trash2 size={14} strokeWidth={1.5} />
                 </button>
               </div>
             ))}
@@ -239,79 +227,63 @@ export default function ReportsPage() {
       </div>
 
       {/* Report Type Tabs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {REPORT_TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setKind(t.key)}
-            className={`card p-3 text-left transition-all ${
-              kind === t.key
-                ? 'ring-2 ring-orange-500 bg-orange-50/50 dark:bg-orange-950/20'
-                : 'hover:border-orange-200'
-            }`}
+            className={`card p-4 text-left ${kind === t.key ? 'border-[var(--accent)]' : ''}`}
           >
-            <div className="font-bold text-sm text-slate-800 dark:text-slate-100">{t.label}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">{t.sub}</div>
+            <div className={`text-sm font-medium ${kind === t.key ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>
+              {t.label}
+            </div>
+            <div className="text-xs text-[var(--text-muted)] mt-0.5 font-mono">{t.sub}</div>
           </button>
         ))}
       </div>
 
-      {/* Custom Template Editor (Collapsible) */}
-      <div className="card p-4 space-y-3">
+      {/* Report Output & Custom Template */}
+      <div className="card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-bold text-sm text-slate-800 dark:text-slate-100">
-            Nội dung tin nhắn báo cáo
-          </div>
+          <div className="text-sm font-semibold text-[var(--text-primary)]">Nội dung tin nhắn báo cáo</div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setShowTemplateEditor((v) => !v)}
-              className="btn-secondary btn-sm flex items-center gap-1.5"
-            >
-              <Settings2 size={14} /> {showTemplateEditor ? 'Ẩn Form mẫu' : 'Cài Form mẫu riêng'}
+            <button onClick={() => setShowTemplateEditor((v) => !v)} className="btn-secondary btn-sm">
+              <Settings2 size={14} strokeWidth={1.5} /> {showTemplateEditor ? 'Ẩn form mẫu' : 'Cài form mẫu'}
             </button>
-            <button
-              disabled={loadingAI}
-              onClick={generateWithAI}
-              className="btn-secondary btn-sm flex items-center gap-1.5 border-orange-200 text-orange-700 bg-orange-50 hover:bg-orange-100"
-            >
-              <Sparkles size={14} /> {loadingAI ? 'AI đang soạn...' : 'AI viết theo Form mẫu'}
+            <button disabled={loadingAI} onClick={generateWithAI} className="btn-secondary btn-sm">
+              <Bot size={14} strokeWidth={1.5} /> {loadingAI ? 'AI đang soạn' : 'AI viết theo form'}
             </button>
-            <button onClick={handleCopy} className="btn-primary btn-sm flex items-center gap-1.5">
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? 'Đã copy!' : 'Copy tin nhắn'}
+            <button onClick={handleCopy} className="btn-primary btn-sm">
+              {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
+              {copied ? 'Đã copy' : 'Copy tin nhắn'}
             </button>
-            <button
-              onClick={handleSendTelegram}
-              className="btn-secondary btn-sm flex items-center gap-1.5 bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
-            >
-              <SendHorizontal size={14} /> Gửi Telegram
+            <button onClick={handleSendTelegram} className="btn-secondary btn-sm">
+              <SendHorizontal size={14} strokeWidth={1.5} /> Gửi Telegram
             </button>
           </div>
         </div>
 
         {showTemplateEditor && (
-          <div className="rounded-xl border border-orange-200 bg-orange-50/40 dark:bg-slate-800/60 p-3 space-y-2">
-            <div className="text-xs font-semibold text-orange-800 dark:text-orange-300">
-              Dán Form báo cáo riêng của bạn vào đây (cho loại: {REPORT_TABS.find((t) => t.key === kind)?.label}). Khi bấm "AI viết theo Form mẫu", Gemini sẽ điền đúng dữ liệu khách hàng vào form này:
+          <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-raised)]/60 p-4 space-y-2.5">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
+              Dán form báo cáo riêng cho mục {REPORT_TABS.find((t) => t.key === kind)?.label}
             </div>
             <textarea
-              className="input bg-white dark:bg-slate-900 font-mono text-xs"
-              rows={6}
-              placeholder="Ví dụ:\n[BÁO CÁO NGÀY ...]\n1. Khách mới nhận:\n2. Tiến độ triển khai:\n3. Lịch họp:\n4. Vướng mắc:"
+              className="input font-mono text-xs"
+              rows={5}
+              placeholder="Dán mẫu báo cáo của bạn tại đây"
               value={templateDraft}
               onChange={(e) => setTemplateDraft(e.target.value)}
             />
             <div className="flex justify-end">
-              <button onClick={saveCustomTemplate} className="btn-primary btn-sm">
-                Lưu Form mẫu
-              </button>
+              <button onClick={saveCustomTemplate} className="btn-primary btn-sm">Lưu form mẫu</button>
             </div>
           </div>
         )}
 
         <textarea
-          className="input font-mono text-sm leading-relaxed bg-slate-50/50 dark:bg-slate-900"
-          rows={16}
+          className="input font-mono text-[13px] leading-relaxed"
+          rows={15}
           value={reportText}
           onChange={(e) => setReportText(e.target.value)}
         />
