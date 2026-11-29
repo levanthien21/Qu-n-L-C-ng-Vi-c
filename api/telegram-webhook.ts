@@ -2,6 +2,23 @@ const DEFAULT_GAS_URL =
   'https://script.google.com/macros/s/AKfycbx7jw3ZTcMh0t6ROz4wL6kYsVnvBzj_RPxZZh9HAhMGfACUcFL3ZXrxjv0AME17O6I/exec';
 const DEFAULT_DUTY_SHEET_ID = '1PRvzKQO3BLEkF6zJCwdRbnbOoWUW-P8da11Bo1sjwxE';
 
+const MAIN_MENU_KEYBOARD = {
+  inline_keyboard: [
+    [
+      { text: '🔥 Trực hôm nay', callback_data: 'cmd:homnay' },
+      { text: '📅 Ngày mai', callback_data: 'cmd:ngaymai' },
+    ],
+    [
+      { text: '📆 Lịch cả tuần', callback_data: 'cmd:tuan' },
+      { text: '🌴 Lịch nghỉ', callback_data: 'cmd:nghi' },
+    ],
+    [
+      { text: '📞 Danh bạ SĐT', callback_data: 'cmd:sdt' },
+      { text: '🔍 Tìm theo tên', callback_data: 'cmd:pick_staff' },
+    ],
+  ],
+};
+
 function normalizeVN(str: string): string {
   return String(str || '')
     .normalize('NFD')
@@ -100,7 +117,12 @@ function parseDuty(data: Record<string, any[][]>) {
   return { shiftInfo, entries, weeks, dayOffs, contacts };
 }
 
-async function replyTelegram(token: string, chatId: string | number, text: string, replyTo?: number) {
+async function sendTelegramMsg(
+  token: string,
+  chatId: string | number,
+  text: string,
+  opts?: { replyTo?: number; replyMarkup?: any },
+) {
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -108,9 +130,72 @@ async function replyTelegram(token: string, chatId: string | number, text: strin
       chat_id: chatId,
       text,
       parse_mode: 'HTML',
-      reply_to_message_id: replyTo,
+      reply_to_message_id: opts?.replyTo,
+      reply_markup: opts?.replyMarkup,
     }),
   }).catch(console.error);
+}
+
+async function answerCallback(token: string, callbackQueryId: string) {
+  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ callback_query_id: callbackQueryId }),
+  }).catch(console.error);
+}
+
+function buildStaffKeyboard(parsed: ReturnType<typeof parseDuty>) {
+  const namesSet = new Set<string>();
+  parsed.contacts.forEach((c) => namesSet.add(c.name));
+  // Also discover recent staff from last 6 weeks (e.g., Minh Tiến)
+  parsed.entries.slice(-42).forEach((e) => {
+    e.staff.forEach((s) => {
+      const clean = s.split(':')[0].trim();
+      if (clean && clean.length <= 24) namesSet.add(clean);
+    });
+  });
+
+  const names = Array.from(namesSet);
+  const rows: { text: string; callback_data: string }[][] = [];
+  for (let i = 0; i < names.length; i += 2) {
+    const row = [{ text: `👤 ${names[i]}`, callback_data: `staff:${names[i]}` }];
+    if (names[i + 1]) row.push({ text: `👤 ${names[i + 1]}`, callback_data: `staff:${names[i + 1]}` });
+    rows.push(row);
+  }
+  rows.push([{ text: '⬅️ Quay lại Menu chính', callback_data: 'cmd:menu' }]);
+  return { inline_keyboard: rows };
+}
+
+function buildSearchReply(parsed: ReturnType<typeof parseDuty>, arg: string): string {
+  const q = normalizeVN(arg);
+  const shifts = parsed.entries.filter(
+    (e) => normalizeVN(e.dateKey).includes(q) || e.staff.some((s) => normalizeVN(s).includes(q)),
+  );
+  const offs = parsed.dayOffs.filter(
+    (o) => normalizeVN(o.dateKey).includes(q) || o.staff.some((s) => normalizeVN(s).includes(q)),
+  );
+  const contacts = parsed.contacts.filter((c) => normalizeVN(c.name).includes(q) || c.phone.includes(q));
+
+  const lines = [`🔍 <b>TRA CỨU LỊCH: ${arg}</b>`];
+  if (contacts.length) {
+    lines.push(`📞 SĐT: ${contacts.map((c) => `${c.name} (<code>${c.phone}</code>)`).join(' · ')}`);
+  }
+  if (shifts.length) {
+    lines.push(`\n📅 <b>Ca trực (${shifts.length} ca — gần nhất):</b>`);
+    shifts.slice(-8).forEach((s) => {
+      lines.push(`• <b>${s.weekday} ${s.dateKey}</b> (${s.week}): ${s.staff.join(' + ')}`);
+    });
+  }
+  if (offs.length) {
+    lines.push(`\n🌴 <b>Lịch nghỉ gần nhất:</b>`);
+    offs.slice(-5).forEach((o) => {
+      lines.push(`• ${o.weekday} ${o.dateKey}: ${o.staff.join(', ')}`);
+    });
+  }
+  if (!contacts.length && !shifts.length && !offs.length) {
+    lines.push(`\nKhông tìm thấy thông tin nào khớp với "${arg}".`);
+  }
+  return lines.join('\n');
 }
 
 export default async function handler(req: any, res: any) {
@@ -122,41 +207,61 @@ export default async function handler(req: any, res: any) {
     const token = String(req.query?.token || process.env.TELEGRAM_BOT_TOKEN || '').trim();
     const sheetId = String(req.query?.sheetId || DEFAULT_DUTY_SHEET_ID).trim();
     const gasUrl = String(req.query?.gasUrl || DEFAULT_GAS_URL).trim();
+    if (!token) return res.status(200).json({ ok: true });
 
-    const message = req.body?.message;
-    if (!token || !message?.text || !message?.chat?.id) {
-      return res.status(200).json({ ok: true });
+    let chatId: string | number | undefined;
+    let replyTo: number | undefined;
+    let cmd = '';
+    let arg = '';
+
+    // 1. Handle button click (callback_query)
+    if (req.body?.callback_query) {
+      const cb = req.body.callback_query;
+      await answerCallback(token, cb.id);
+      chatId = cb.message?.chat?.id;
+      const dataStr = String(cb.data || '');
+      if (dataStr.startsWith('cmd:')) {
+        cmd = '/' + dataStr.slice(4);
+      } else if (dataStr.startsWith('staff:')) {
+        cmd = '/tim';
+        arg = dataStr.slice(6);
+      }
+    } else if (req.body?.message?.text && req.body?.message?.chat?.id) {
+      // 2. Handle slash command message
+      const message = req.body.message;
+      chatId = message.chat.id;
+      replyTo = message.message_id;
+      const rawText = String(message.text).trim();
+      if (!rawText.startsWith('/')) return res.status(200).json({ ok: true });
+      const parts = rawText.split(/\s+/);
+      cmd = parts[0].split('@')[0].toLowerCase();
+      arg = parts.slice(1).join(' ').trim();
     }
 
-    const chatId = message.chat.id;
-    const msgId = message.message_id;
-    const rawText = String(message.text).trim();
+    if (!chatId || !cmd) return res.status(200).json({ ok: true });
 
-    // Only react to slash commands
-    if (!rawText.startsWith('/')) {
-      return res.status(200).json({ ok: true });
-    }
+    const supported = [
+      '/menu',
+      '/start',
+      '/help',
+      '/homnay',
+      '/truc',
+      '/ngaymai',
+      '/tuan',
+      '/nghi',
+      '/sdt',
+      '/lienhe',
+      '/tim',
+      '/search',
+      '/pick_staff',
+    ];
+    if (!supported.includes(cmd)) return res.status(200).json({ ok: true });
 
-    const parts = rawText.split(/\s+/);
-    const cmd = parts[0].split('@')[0].toLowerCase();
-    const arg = parts.slice(1).join(' ').trim();
-
-    const supported = ['/homnay', '/truc', '/ngaymai', '/tuan', '/tim', '/search', '/sdt', '/lienhe', '/nghi', '/help', '/start'];
-    if (!supported.includes(cmd)) {
-      return res.status(200).json({ ok: true });
-    }
-
-    if (cmd === '/help' || cmd === '/start') {
-      const help =
-        `🤖 <b>BOT TRA CỨU LỊCH TRỰC TEAM SUPPORT</b>\n\n` +
-        `Các lệnh hỗ trợ trong nhóm:\n` +
-        `• <code>/homnay</code> hoặc <code>/truc</code> — Xem ai trực & ai nghỉ hôm nay\n` +
-        `• <code>/ngaymai</code> — Xem lịch trực ngày mai\n` +
-        `• <code>/tuan</code> — Xem toàn bộ lịch trực tuần này\n` +
-        `• <code>/tim [tên hoặc ngày]</code> — VD: <code>/tim Thiện</code> hoặc <code>/tim 02/12</code>\n` +
-        `• <code>/sdt [tên]</code> — Tra cứu SĐT đồng nghiệp\n` +
-        `• <code>/nghi</code> — Xem lịch nghỉ luân phiên tuần này`;
-      await replyTelegram(token, chatId, help, msgId);
+    if (cmd === '/menu' || cmd === '/start' || cmd === '/help') {
+      const msg =
+        `📋 <b>MENU TRA CỨU LỊCH TRỰC BBH</b>\n` +
+        `Chọn nhanh một mục bên dưới (không cần nhớ lệnh):`;
+      await sendTelegramMsg(token, chatId, msg, { replyTo, replyMarkup: MAIN_MENU_KEYBOARD });
       return res.status(200).json({ ok: true });
     }
 
@@ -164,7 +269,7 @@ export default async function handler(req: any, res: any) {
     const sheetRes = await fetch(`${gasUrl}?id=${encodeURIComponent(sheetId)}`);
     const sheetJson = await sheetRes.json();
     if (!sheetJson.success || !sheetJson.data) {
-      await replyTelegram(token, chatId, '⚠️ Không tải được dữ liệu từ Google Sheet lịch trực. Vui lòng thử lại sau!', msgId);
+      await sendTelegramMsg(token, chatId, '⚠️ Không tải được dữ liệu từ Google Sheet lịch trực. Vui lòng thử lại sau!', { replyTo });
       return res.status(200).json({ ok: true });
     }
 
@@ -179,6 +284,13 @@ export default async function handler(req: any, res: any) {
       return parsed.contacts.filter((c) => joined.includes(normalizeVN(c.name)));
     };
 
+    if (cmd === '/pick_staff') {
+      await sendTelegramMsg(token, chatId, '👥 <b>Chọn tên thành viên để xem lịch trực & SĐT:</b>', {
+        replyMarkup: buildStaffKeyboard(parsed),
+      });
+      return res.status(200).json({ ok: true });
+    }
+
     if (cmd === '/homnay' || cmd === '/truc') {
       const e = parsed.entries.find((x) => x.dateKey === todayKey);
       const o = parsed.dayOffs.find((x) => x.dateKey === todayKey);
@@ -189,9 +301,9 @@ export default async function handler(req: any, res: any) {
         ``,
         e && e.staff.length ? e.staff.map((s) => `• <b>${s}</b>`).join('\n') : '• Chưa có dữ liệu trực hôm nay',
       ];
-      if (phones.length) lines.push(`📞 ${phones.map((p) => `${p.name}: ${p.phone}`).join(' · ')}`);
+      if (phones.length) lines.push(`📞 ${phones.map((p) => `${p.name}: <code>${p.phone}</code>`).join(' · ')}`);
       if (o && o.staff.length) lines.push(`\n🌴 <b>Nghỉ luân phiên:</b> ${o.staff.join(', ')}`);
-      await replyTelegram(token, chatId, lines.join('\n'), msgId);
+      await sendTelegramMsg(token, chatId, lines.join('\n'), { replyTo, replyMarkup: MAIN_MENU_KEYBOARD });
       return res.status(200).json({ ok: true });
     }
 
@@ -203,16 +315,16 @@ export default async function handler(req: any, res: any) {
         `📅 <b>LỊCH TRỰC NGÀY MAI (${e?.weekday || ''} ${tomorrowKey})</b>`,
         e && e.staff.length ? e.staff.map((s) => `• <b>${s}</b>`).join('\n') : '• Chưa có dữ liệu trực ngày mai',
       ];
-      if (phones.length) lines.push(`📞 ${phones.map((p) => `${p.name}: ${p.phone}`).join(' · ')}`);
+      if (phones.length) lines.push(`📞 ${phones.map((p) => `${p.name}: <code>${p.phone}</code>`).join(' · ')}`);
       if (o && o.staff.length) lines.push(`\n🌴 <b>Nghỉ ngày mai:</b> ${o.staff.join(', ')}`);
-      await replyTelegram(token, chatId, lines.join('\n'), msgId);
+      await sendTelegramMsg(token, chatId, lines.join('\n'), { replyTo, replyMarkup: MAIN_MENU_KEYBOARD });
       return res.status(200).json({ ok: true });
     }
 
     if (cmd === '/tuan') {
       const w = parsed.weeks.find((wk) => wk.days.some((d) => d.dateKey === todayKey));
       if (!w) {
-        await replyTelegram(token, chatId, `⚠️ Không tìm thấy lịch tuần hiện tại (${todayKey}).`, msgId);
+        await sendTelegramMsg(token, chatId, `⚠️ Không tìm thấy lịch tuần hiện tại (${todayKey}).`, { replyTo, replyMarkup: MAIN_MENU_KEYBOARD });
         return res.status(200).json({ ok: true });
       }
       const lines = [
@@ -224,7 +336,7 @@ export default async function handler(req: any, res: any) {
           return `• <b>${d.weekday} (${d.dateKey})${mark}:</b> ${d.staff.join(' + ') || '—'}`;
         }),
       ];
-      await replyTelegram(token, chatId, lines.join('\n'), msgId);
+      await sendTelegramMsg(token, chatId, lines.join('\n'), { replyTo, replyMarkup: MAIN_MENU_KEYBOARD });
       return res.status(200).json({ ok: true });
     }
 
@@ -238,7 +350,7 @@ export default async function handler(req: any, res: any) {
           ? offs.map((o) => `• <b>${o.weekday} (${o.dateKey}):</b> ${o.staff.join(', ')}`)
           : ['• Không có dữ liệu lịch nghỉ tuần này.']),
       ];
-      await replyTelegram(token, chatId, lines.join('\n'), msgId);
+      await sendTelegramMsg(token, chatId, lines.join('\n'), { replyTo, replyMarkup: MAIN_MENU_KEYBOARD });
       return res.status(200).json({ ok: true });
     }
 
@@ -252,44 +364,20 @@ export default async function handler(req: any, res: any) {
         ``,
         ...(list.length ? list.map((c) => `• <b>${c.name}:</b> <code>${c.phone}</code>`) : [`Không tìm thấy liên hệ khớp "${arg}".`]),
       ];
-      await replyTelegram(token, chatId, lines.join('\n'), msgId);
+      await sendTelegramMsg(token, chatId, lines.join('\n'), { replyTo, replyMarkup: MAIN_MENU_KEYBOARD });
       return res.status(200).json({ ok: true });
     }
 
     if (cmd === '/tim' || cmd === '/search') {
       if (!arg) {
-        await replyTelegram(token, chatId, '🔍 Vui lòng nhập tên hoặc ngày cần tìm. Ví dụ: <code>/tim Thiện</code> hoặc <code>/tim 02/12</code>', msgId);
+        await sendTelegramMsg(token, chatId, '👥 <b>Chọn nhanh tên thành viên bên dưới</b> (hoặc gõ <code>/tim 02/12</code> để tìm theo ngày):', {
+          replyTo,
+          replyMarkup: buildStaffKeyboard(parsed),
+        });
         return res.status(200).json({ ok: true });
       }
-      const q = normalizeVN(arg);
-      const shifts = parsed.entries.filter(
-        (e) => normalizeVN(e.dateKey).includes(q) || e.staff.some((s) => normalizeVN(s).includes(q)),
-      );
-      const offs = parsed.dayOffs.filter(
-        (o) => normalizeVN(o.dateKey).includes(q) || o.staff.some((s) => normalizeVN(s).includes(q)),
-      );
-      const contacts = parsed.contacts.filter((c) => normalizeVN(c.name).includes(q) || c.phone.includes(q));
-
-      const lines = [`🔍 <b>KẾT QUẢ TÌM KIẾM: "${arg}"</b>`];
-      if (contacts.length) {
-        lines.push(`📞 SĐT: ${contacts.map((c) => `${c.name} (<code>${c.phone}</code>)`).join(' · ')}`);
-      }
-      if (shifts.length) {
-        lines.push(`\n📅 <b>Ca trực (${shifts.length} ca — hiển thị gần nhất):</b>`);
-        shifts.slice(-8).forEach((s) => {
-          lines.push(`• <b>${s.weekday} ${s.dateKey}</b> (${s.week}): ${s.staff.join(' + ')}`);
-        });
-      }
-      if (offs.length) {
-        lines.push(`\n🌴 <b>Lịch nghỉ gần nhất:</b>`);
-        offs.slice(-5).forEach((o) => {
-          lines.push(`• ${o.weekday} ${o.dateKey}: ${o.staff.join(', ')}`);
-        });
-      }
-      if (!contacts.length && !shifts.length && !offs.length) {
-        lines.push(`\nKhông tìm thấy thông tin nào khớp với "${arg}".`);
-      }
-      await replyTelegram(token, chatId, lines.join('\n'), msgId);
+      const reply = buildSearchReply(parsed, arg);
+      await sendTelegramMsg(token, chatId, reply, { replyTo, replyMarkup: MAIN_MENU_KEYBOARD });
       return res.status(200).json({ ok: true });
     }
 
