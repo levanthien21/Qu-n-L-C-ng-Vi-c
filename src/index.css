@@ -3,21 +3,21 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Rich Brand Orange + Emil Kowalski Design Engineering Tokens */
+/* Rich Brand Orange + High-Contrast Obsidian Rail + Emil Kowalski Motion Tokens */
 :root {
-  --bg-page: #fce7d2;
-  --bg-card: #ffffff;
-  --bg-raised: #fff1e4;
-  --bg-sidebar: rgba(255, 250, 245, 0.92);
-  --border-hairline: rgba(234, 88, 12, 0.14);
-  --border-strong: rgba(234, 88, 12, 0.28);
-  --text-primary: #1a1614;
-  --text-secondary: #433a34;
-  --text-muted: #786a60;
+  --bg-page: #f4cda6;
+  --bg-card: #fcf5ec;
+  --bg-raised: #f1e1ce;
+  --bg-sidebar: #181412;
+  --border-hairline: rgba(154, 65, 18, 0.16);
+  --border-strong: rgba(154, 65, 18, 0.32);
+  --text-primary: #1a1410;
+  --text-secondary: #43352c;
+  --text-muted: #756254;
   --accent: #f95316;
   --accent-hover: #dc3f08;
-  --accent-soft: #ffe7d9;
-  --accent-ring: rgba(249, 83, 22, 0.24);
+  --accent-soft: #ffe2cc;
+  --accent-ring: rgba(249, 83, 22, 0.28);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -43,9 +43,9 @@ html.dark {
   html {
     background-color: var(--bg-page);
     background-image:
-      radial-gradient(900px 540px at 100% -5%, rgba(255, 107, 36, 0.32), transparent 62%),
-      radial-gradient(820px 500px at -5% 105%, rgba(249, 115, 22, 0.28), transparent 60%),
-      linear-gradient(160deg, #fff1e2 0%, #fde4ca 55%, #fbd9b9 100%);
+      radial-gradient(960px 560px at 100% -5%, rgba(249, 98, 22, 0.36), transparent 62%),
+      radial-gradient(840px 520px at 0% 105%, rgba(234, 88, 12, 0.3), transparent 60%),
+      linear-gradient(155deg, #f9d9b8 0%, #f5c89b 55%, #f0bb88 100%);
     background-attachment: fixed;
     color: var(--text-primary);
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Instrument Sans', 'Segoe UI', Roboto, sans-serif;
@@ -94,24 +94,27 @@ html.dark {
     background-color: var(--bg-card);
     border: 1px solid var(--border-hairline);
     border-radius: 16px;
-    box-shadow: 0 4px 16px rgba(180, 65, 10, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
-    transition: box-shadow 180ms ease, border-color 180ms ease;
+    box-shadow: 0 6px 20px rgba(120, 48, 8, 0.1), 0 1px 3px rgba(0, 0, 0, 0.06);
+    transition: box-shadow 180ms var(--ease-out), border-color 180ms var(--ease-out);
   }
   .card:hover {
     border-color: var(--border-strong);
-    box-shadow: 0 8px 24px rgba(180, 65, 10, 0.12), 0 2px 5px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 10px 26px rgba(120, 48, 8, 0.14), 0 2px 6px rgba(0, 0, 0, 0.07);
   }
   .input {
     width: 100%;
     border-radius: 10px;
     border: 1px solid var(--border-strong);
-    background-color: var(--bg-card);
+    background-color: #ffffff;
     padding: 9px 13px;
     font-size: 14px;
     line-height: 20px;
     color: var(--text-primary);
     outline: none;
     transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  html.dark .input {
+    background-color: var(--bg-raised);
   }
   .input::placeholder {
     color: var(--text-muted);
@@ -156,9 +159,13 @@ html.dark {
   }
   .btn-secondary {
     @apply btn;
-    background-color: var(--bg-card);
+    background-color: #ffffff;
     border: 1px solid var(--border-strong);
     color: var(--text-primary);
+    box-shadow: 0 1px 2px rgba(120, 48, 8, 0.08);
+  }
+  html.dark .btn-secondary {
+    background-color: var(--bg-raised);
   }
   .btn-secondary:hover:not(:disabled) {
     background-color: var(--accent-soft);

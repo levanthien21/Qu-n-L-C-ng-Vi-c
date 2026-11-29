@@ -219,17 +219,17 @@ export default function TodayPage() {
   const inProgressCount = total - completedCount;
 
   const renderTable = (list: Customer[], emptyMessage: string, isCompletedSection = false) => (
-    <div className="card overflow-x-auto mb-8">
+    <div className="card overflow-x-auto mb-8 overflow-hidden">
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800">
+        <thead className="bg-[#1f1a17] text-orange-100/90 dark:bg-slate-800/90">
           <tr>
-            <th className="p-3 font-medium min-w-[200px]">Khách hàng</th>
-            <th className="p-3 font-medium min-w-[250px]">Tiến độ các buổi (Lịch trình)</th>
-            <th className="p-3 font-medium min-w-[250px]">Tiến độ SOP & Nghiệm thu</th>
-            <th className="p-3 font-medium min-w-[130px]">Đồng bộ</th>
+            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[200px]">Khách hàng</th>
+            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[250px]">Tiến độ các buổi (Lịch trình)</th>
+            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[250px]">Tiến độ SOP & Nghiệm thu</th>
+            <th className="p-3.5 font-semibold text-xs uppercase tracking-wider min-w-[130px]">Đồng bộ</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        <tbody className="divide-y divide-orange-900/10 dark:divide-slate-800">
           {list.map(c => {
             const meta = statsById.get(c.id)!;
             const stats = meta.stats;

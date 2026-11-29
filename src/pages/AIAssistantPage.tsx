@@ -286,39 +286,39 @@ export default function AIAssistantPage() {
 
       {/* Chat container */}
       <div className="card flex flex-col h-[580px] overflow-hidden">
-        <div className="p-3 border-b border-[var(--border-hairline)] flex flex-wrap gap-2">
+        <div className="p-3 bg-[#1f1a17] dark:bg-[#17151c] border-b border-orange-500/20 flex flex-wrap gap-2">
           {QUICK_PROMPTS.map((q) => (
             <button
               key={q.label}
               disabled={loading}
               onClick={() => sendMessage(q.prompt)}
-              className="btn-secondary btn-sm"
+              className="inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold bg-white/10 text-orange-100 border border-orange-400/25 hover:bg-gradient-to-r hover:from-[#ff6a13] hover:to-[#ea3c0c] hover:text-white hover:border-transparent active:scale-[0.97] transition-all"
             >
               {q.label}
             </button>
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[var(--bg-page)]/60">
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#efe0cf] dark:bg-[#141318]">
           {messages.map((m, idx) => (
             <div key={idx} className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {m.role === 'model' && (
-                <div className="h-8 w-8 rounded-lg bg-[var(--bg-raised)] border border-[var(--border-hairline)] text-[var(--text-secondary)] flex items-center justify-center shrink-0 mt-0.5">
-                  <Bot size={16} strokeWidth={1.5} />
+                <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-sm flex items-center justify-center shrink-0 mt-0.5">
+                  <Bot size={16} strokeWidth={1.8} />
                 </div>
               )}
 
               {m.role === 'user' ? (
                 <div className="max-w-[76%] flex flex-col items-end">
-                  <div className="rounded-xl rounded-tr-sm px-4 py-2.5 text-sm bg-[var(--text-primary)] text-[var(--bg-card)] leading-relaxed">
+                  <div className="rounded-xl rounded-tr-sm px-4 py-2.5 text-sm bg-gradient-to-r from-[#ff6a13] to-[#ea3c0c] text-white font-medium shadow-md shadow-orange-600/20 leading-relaxed">
                     {m.text}
                   </div>
                   <span className="text-[11px] font-mono text-[var(--text-muted)] mt-1">{m.time}</span>
                 </div>
               ) : (
-                <div className="max-w-[84%] sm:max-w-[78%] rounded-xl rounded-tl-sm bg-[var(--bg-card)] border border-[var(--border-hairline)] overflow-hidden">
-                  <div className="px-4 py-2 bg-[var(--bg-raised)]/50 border-b border-[var(--border-hairline)] flex items-center justify-between gap-4">
-                    <span className="text-xs font-medium text-[var(--text-primary)]">Trợ lý AI DVHL</span>
+                <div className="max-w-[84%] sm:max-w-[78%] rounded-xl rounded-tl-sm bg-white dark:bg-[#1e1d24] border border-orange-900/15 dark:border-white/10 shadow-sm overflow-hidden">
+                  <div className="px-4 py-2 bg-[#f9efe4] dark:bg-[#27252e] border-b border-[var(--border-hairline)] flex items-center justify-between gap-4">
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">Trợ lý AI DVHL</span>
                     <span className="text-[11px] font-mono text-[var(--text-muted)]">{m.time}</span>
                   </div>
 
@@ -327,7 +327,7 @@ export default function AIAssistantPage() {
                   </div>
 
                   {idx > 0 && (
-                    <div className="px-4 py-2 border-t border-[var(--border-hairline)] flex items-center justify-end gap-2">
+                    <div className="px-4 py-2 bg-[#fcf6ef] dark:bg-[#222029] border-t border-[var(--border-hairline)] flex items-center justify-end gap-2">
                       <button onClick={() => copyText(idx, m.text)} className="btn-secondary btn-sm">
                         {copiedIdx === idx ? <Check size={13} strokeWidth={1.5} className="text-[#16a34a]" /> : <Copy size={13} strokeWidth={1.5} />}
                         {copiedIdx === idx ? 'Đã copy' : 'Copy dán Zalo'}
@@ -341,19 +341,19 @@ export default function AIAssistantPage() {
               )}
 
               {m.role === 'user' && (
-                <div className="h-8 w-8 rounded-lg bg-[var(--bg-raised)] border border-[var(--border-hairline)] text-[var(--text-secondary)] flex items-center justify-center shrink-0 mt-0.5">
-                  <User size={15} strokeWidth={1.5} />
+                <div className="h-8 w-8 rounded-lg bg-[#1f1a17] text-orange-300 shadow-sm flex items-center justify-center shrink-0 mt-0.5">
+                  <User size={15} strokeWidth={1.8} />
                 </div>
               )}
             </div>
           ))}
 
           {loading && (
-            <div className="flex gap-3 items-center text-sm text-[var(--text-muted)]">
-              <div className="h-8 w-8 rounded-lg bg-[var(--bg-raised)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0">
-                <Bot size={16} strokeWidth={1.5} />
+            <div className="flex gap-3 items-center text-sm text-[var(--text-secondary)]">
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-sm flex items-center justify-center shrink-0">
+                <Bot size={16} strokeWidth={1.8} />
               </div>
-              <span>Đang phân tích dữ liệu khách hàng...</span>
+              <span className="font-medium">Đang phân tích dữ liệu khách hàng...</span>
             </div>
           )}
 
@@ -370,7 +370,7 @@ export default function AIAssistantPage() {
             e.preventDefault();
             void sendMessage();
           }}
-          className="p-3 pr-20 sm:pr-24 border-t border-[var(--border-hairline)] bg-[var(--bg-card)] flex gap-2"
+          className="p-3 border-t border-[var(--border-hairline)] bg-[var(--bg-card)] flex gap-2"
         >
           <input
             type="text"

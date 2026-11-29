@@ -38,11 +38,11 @@ function ThemeToggle() {
   const label = theme === 'light' ? 'Sáng' : theme === 'dark' ? 'Tối' : 'Theo máy';
   return (
     <button
-      className="flex h-9 w-full items-center gap-2.5 rounded-[10px] px-3 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] transition-colors"
+      className="flex h-9 w-full items-center gap-2.5 rounded-[10px] px-3 text-[13px] font-medium text-stone-300 hover:bg-white/10 hover:text-white transition-colors"
       onClick={() => update({ theme: next })}
       title="Đổi giao diện sáng/tối"
     >
-      <Icon size={16} strokeWidth={1.6} className="text-[var(--text-muted)]" />
+      <Icon size={16} strokeWidth={1.6} className="text-orange-400" />
       <span>Giao diện: {label}</span>
     </button>
   );
@@ -152,8 +152,8 @@ export default function Layout() {
         className={({ isActive }) =>
           `flex h-11 items-center gap-3 rounded-xl px-2.5 text-[14px] active:scale-[0.98] transition-[background-color,color,transform,box-shadow] duration-150 ${
             isActive
-              ? 'bg-gradient-to-r from-[#ff6a13] to-[#ea3c0c] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_12px_rgba(234,60,12,0.3)]'
-              : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
+              ? 'bg-gradient-to-r from-[#ff6a13] to-[#ea3c0c] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_14px_rgba(249,83,22,0.45)]'
+              : 'font-medium text-stone-300 hover:bg-white/10 hover:text-white'
           }`
         }
         onClick={() => {
@@ -178,48 +178,48 @@ export default function Layout() {
 
   return (
     <div className="flex h-screen bg-transparent text-[var(--text-primary)]">
-      {/* Mobile Header — Apple frosted glass */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[var(--bg-sidebar)] backdrop-blur-xl border-b border-[var(--border-hairline)] flex items-center justify-between px-4 z-50">
+      {/* Mobile Header — Obsidian Dark Bar */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[#181412]/95 backdrop-blur-xl border-b border-white/10 flex items-center justify-between px-4 z-50">
         <Link to="/" className="flex items-center gap-2.5">
-          <img src="/logo.png?v=2" alt="Logo" className="h-8 w-8 rounded-[9px] object-contain bg-white border border-[var(--border-hairline)] p-0.5 shadow-sm" />
-          <span className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">Thiện Bot Bán Hàng</span>
+          <img src="/logo.png?v=2" alt="Logo" className="h-8 w-8 rounded-[9px] object-contain bg-white p-0.5 shadow-sm" />
+          <span className="text-[15px] font-semibold tracking-tight text-white">Thiện Bot Bán Hàng</span>
         </Link>
-        <button id="sidebar-toggle" className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]" onClick={() => document.body.classList.toggle('sidebar-open')}>
+        <button id="sidebar-toggle" className="p-2 text-stone-300 hover:text-white" onClick={() => document.body.classList.toggle('sidebar-open')}>
           <Menu size={18} strokeWidth={1.6} />
         </button>
       </div>
 
-      {/* Apple / Meta Business Suite Frosted Sidebar */}
-      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-[252px] -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-[var(--bg-sidebar)] backdrop-blur-xl border-r border-[var(--border-hairline)] flex flex-col">
-        <div className="h-[68px] hidden lg:flex items-center px-4 border-b border-[var(--border-hairline)]">
+      {/* High-Contrast Dark Obsidian Sidebar Rail */}
+      <aside className="sidebar fixed lg:static inset-y-0 left-0 z-40 w-[252px] -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-gradient-to-b from-[#1a1512] via-[#151210] to-[#110e0d] text-stone-100 border-r border-orange-500/20 shadow-[4px_0_24px_rgba(24,14,8,0.22)] flex flex-col">
+        <div className="h-[68px] hidden lg:flex items-center px-4 border-b border-white/10">
           <Link to="/" className="flex items-center gap-3 min-w-0">
             <img
               src="/logo.png?v=2"
               alt="Logo"
-              className="h-9 w-9 rounded-[10px] object-contain bg-white border border-[var(--border-hairline)] p-0.5 shadow-sm shrink-0"
+              className="h-9 w-9 rounded-[10px] object-contain bg-white p-0.5 shadow-md shadow-orange-500/20 shrink-0"
             />
             <div className="leading-tight min-w-0">
-              <div className="text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)] truncate">Thiện Bot Bán Hàng</div>
-              <div className="text-[11.5px] text-[var(--text-muted)] truncate">Support Suite</div>
+              <div className="text-[14.5px] font-semibold tracking-tight text-white truncate">Thiện Bot Bán Hàng</div>
+              <div className="text-[11.5px] text-orange-300/80 font-medium truncate">Support Suite</div>
             </div>
           </Link>
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 pt-20 lg:pt-4">
-          <nav className="space-y-1">
+          <nav className="space-y-1.5">
             {MAIN_NAV.map((n) => (
               <NavItem key={n.to} {...n} />
             ))}
           </nav>
 
-          <nav className="space-y-1 pt-4 border-t border-[var(--border-hairline)]">
+          <nav className="space-y-1.5 pt-4 border-t border-white/10">
             {SECONDARY_NAV.map((n) => (
               <NavItem key={n.to} {...n} />
             ))}
           </nav>
         </div>
 
-        <div className="p-3 border-t border-[var(--border-hairline)]">
+        <div className="p-3 border-t border-white/10">
           <ThemeToggle />
         </div>
       </aside>
