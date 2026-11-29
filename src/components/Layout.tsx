@@ -166,7 +166,7 @@ export default function Layout() {
   };
 
   return (
-    <div className="flex h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
+    <div className="flex h-screen bg-transparent text-[var(--text-primary)]">
       {/* Mobile Header — Apple frosted glass */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[var(--bg-sidebar)] backdrop-blur-xl border-b border-[var(--border-hairline)] flex items-center justify-between px-4 z-50">
         <Link to="/" className="flex items-center gap-2.5">
