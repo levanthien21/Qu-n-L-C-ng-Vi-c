@@ -1,22 +1,37 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import TodayPage from './pages/TodayPage';
-import SchedulePage from './pages/SchedulePage';
-import DutySchedulePage from './pages/DutySchedulePage';
-import CustomerCarePage from './pages/CustomerCarePage';
-import ReportsPage from './pages/ReportsPage';
-import AIAssistantPage from './pages/AIAssistantPage';
-import SettingsPage from './pages/SettingsPage';
-import TemplatesPage from './pages/TemplatesPage';
-import ImportExportPage from './pages/ImportExportPage';
 import { Toaster } from './components/Toast';
 import { useStore } from './store/useStore';
+
+const SchedulePage = lazy(() => import('./pages/SchedulePage'));
+const DutySchedulePage = lazy(() => import('./pages/DutySchedulePage'));
+const CustomerCarePage = lazy(() => import('./pages/CustomerCarePage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const AIAssistantPage = lazy(() => import('./pages/AIAssistantPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const TemplatesPage = lazy(() => import('./pages/TemplatesPage'));
+const ImportExportPage = lazy(() => import('./pages/ImportExportPage'));
+
+function PageFallback() {
+  return (
+    <div className="space-y-4 py-2">
+      <div className="h-7 w-48 rounded-lg bg-black/5 dark:bg-white/10 animate-pulse" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="card h-24 animate-pulse" />
+        <div className="card h-24 animate-pulse" />
+        <div className="card h-24 animate-pulse" />
+      </div>
+      <div className="card h-64 animate-pulse" />
+    </div>
+  );
+}
 
 function WorkspaceLogin() {
   const [val, setVal] = useState('');
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center p-4">
+    <div className="min-h-screen flex items-center justify-center p-4">
       <div className="card max-w-sm w-full p-6 text-center">
         <img
           src="/logo.png?v=2"
@@ -69,8 +84,11 @@ function App() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-[var(--text-muted)]">
-        Đang tải dữ liệu
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="card px-6 py-4 flex items-center gap-3 text-sm font-medium text-[var(--text-secondary)]">
+          <span className="h-4 w-4 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" />
+          Đang tải dữ liệu không gian làm việc...
+        </div>
       </div>
     );
   }
@@ -81,14 +99,14 @@ function App() {
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<TodayPage />} />
-          <Route path="lich-hop" element={<SchedulePage />} />
-          <Route path="lich-truc" element={<DutySchedulePage />} />
-          <Route path="cham-soc" element={<CustomerCarePage />} />
-          <Route path="bao-cao" element={<ReportsPage />} />
-          <Route path="tro-ly-ai" element={<AIAssistantPage />} />
-          <Route path="cai-dat" element={<SettingsPage />} />
-          <Route path="template" element={<TemplatesPage />} />
-          <Route path="du-lieu" element={<ImportExportPage />} />
+          <Route path="lich-hop" element={<Suspense fallback={<PageFallback />}><SchedulePage /></Suspense>} />
+          <Route path="lich-truc" element={<Suspense fallback={<PageFallback />}><DutySchedulePage /></Suspense>} />
+          <Route path="cham-soc" element={<Suspense fallback={<PageFallback />}><CustomerCarePage /></Suspense>} />
+          <Route path="bao-cao" element={<Suspense fallback={<PageFallback />}><ReportsPage /></Suspense>} />
+          <Route path="tro-ly-ai" element={<Suspense fallback={<PageFallback />}><AIAssistantPage /></Suspense>} />
+          <Route path="cai-dat" element={<Suspense fallback={<PageFallback />}><SettingsPage /></Suspense>} />
+          <Route path="template" element={<Suspense fallback={<PageFallback />}><TemplatesPage /></Suspense>} />
+          <Route path="du-lieu" element={<Suspense fallback={<PageFallback />}><ImportExportPage /></Suspense>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

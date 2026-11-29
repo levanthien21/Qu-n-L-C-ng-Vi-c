@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { parseSheetData, SheetStats } from '../domain/sheetParser';
 import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Clock, CalendarDays, Users, Flame } from 'lucide-react';
@@ -156,51 +156,66 @@ export default function TodayPage() {
      return Math.round(((now - start) / (end - start)) * 100);
   };
 
-  const calcRemaining = (c: Customer) => {
-    const st = parseSheetData(c.sheetData);
-    const done = getCustomerStatus(st) === "DV – Done";
-    const hd = addDays(st.startDate, st.durationDays);
-    return getRemainingDays(hd, done && c.completedAt ? c.completedAt : null);
-  };
+  const statsById = useMemo(() => {
+    const map = new Map<string, { stats: SheetStats; status: string; remaining: number | null; handoverDate: string | null }>();
+    for (const c of customers) {
+      const stats = parseSheetData(c.sheetData);
+      const status = getCustomerStatus(stats);
+      const done = status === "DV – Done";
+      const handoverDate = addDays(stats.startDate, stats.durationDays);
+      const remaining = getRemainingDays(handoverDate, done && c.completedAt ? c.completedAt : null);
+      map.set(c.id, { stats, status, remaining, handoverDate });
+    }
+    return map;
+  }, [customers]);
 
   const hasUpcomingMeeting = (c: Customer) =>
     (c.meetingNotes || []).some(m => !m.done && new Date(m.date).getTime() >= Date.now() - 12 * 3600000);
 
-  const baseFiltered = customers.filter(c => {
-    const stats = parseSheetData(c.sheetData);
-    const status = getCustomerStatus(stats);
+  const baseFiltered = useMemo(() => customers.filter(c => {
+    const meta = statsById.get(c.id)!;
+    const status = meta.status;
     const q = searchTerm.trim().toLowerCase();
     const matchSearch = !q || c.name.toLowerCase().includes(q) || (c.industry || '').toLowerCase().includes(q);
     const matchStatus = filterStatus === 'ALL' || status === filterStatus;
-    const rem = calcRemaining(c);
+    const rem = meta.remaining;
     const isDoneC = status === "DV – Done";
     let matchUrgency = true;
     if (urgency === 'overdue') matchUrgency = !isDoneC && rem !== null && rem < 0;
     else if (urgency === 'soon') matchUrgency = !isDoneC && rem !== null && rem >= 0 && rem <= 5;
     else if (urgency === 'meeting') matchUrgency = hasUpcomingMeeting(c);
     return matchSearch && matchStatus && matchUrgency;
-  });
+  }), [customers, statsById, searchTerm, filterStatus, urgency]);
 
-  const filteredCustomers = [...baseFiltered].sort((a, b) => {
+  const filteredCustomers = useMemo(() => [...baseFiltered].sort((a, b) => {
     if (sortBy === 'name') return a.name.localeCompare(b.name, 'vi');
     if (sortBy === 'deadline') {
-      const ra = calcRemaining(a); const rb = calcRemaining(b);
+      const ra = statsById.get(a.id)?.remaining ?? null;
+      const rb = statsById.get(b.id)?.remaining ?? null;
       return (ra === null ? 9999 : ra) - (rb === null ? 9999 : rb);
     }
     return 0;
-  });
+  }), [baseFiltered, sortBy, statsById]);
 
-  const statusCounts: Record<string, number> = {};
-  customers.forEach(c => {
-    const s = getCustomerStatus(parseSheetData(c.sheetData));
-    statusCounts[s] = (statusCounts[s] || 0) + 1;
-  });
-  const overdueCount = customers.filter(c => { const r = calcRemaining(c); return getCustomerStatus(parseSheetData(c.sheetData)) !== "DV – Done" && r !== null && r < 0; }).length;
-  const soonCount = customers.filter(c => { const r = calcRemaining(c); return getCustomerStatus(parseSheetData(c.sheetData)) !== "DV – Done" && r !== null && r >= 0 && r <= 5; }).length;
-  const meetingCount = customers.filter(hasUpcomingMeeting).length;
+  const { statusCounts, overdueCount, soonCount, meetingCount } = useMemo(() => {
+    const counts: Record<string, number> = {};
+    let overdue = 0;
+    let soon = 0;
+    let meeting = 0;
+    for (const c of customers) {
+      const meta = statsById.get(c.id)!;
+      counts[meta.status] = (counts[meta.status] || 0) + 1;
+      if (meta.status !== "DV – Done" && meta.remaining !== null) {
+        if (meta.remaining < 0) overdue++;
+        else if (meta.remaining <= 5) soon++;
+      }
+      if (hasUpcomingMeeting(c)) meeting++;
+    }
+    return { statusCounts: counts, overdueCount: overdue, soonCount: soon, meetingCount: meeting };
+  }, [customers, statsById]);
 
   const total = filteredCustomers.length;
-  const completedCount = filteredCustomers.filter(c => getCustomerStatus(parseSheetData(c.sheetData)) === "DV – Done").length;
+  const completedCount = filteredCustomers.filter(c => statsById.get(c.id)?.status === "DV – Done").length;
   const inProgressCount = total - completedCount;
 
   const renderTable = (list: Customer[], emptyMessage: string, isCompletedSection = false) => (
@@ -216,15 +231,15 @@ export default function TodayPage() {
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {list.map(c => {
-            const stats = parseSheetData(c.sheetData);
+            const meta = statsById.get(c.id)!;
+            const stats = meta.stats;
             const isSyncing = syncing === c.id;
             
-            const handoverDate = addDays(stats.startDate, stats.durationDays);
-            const currentStatus = getCustomerStatus(stats);
+            const handoverDate = meta.handoverDate;
+            const currentStatus = meta.status;
             
             const isDone = currentStatus === "DV – Done";
-            const targetComputeDate = isDone && c.completedAt ? c.completedAt : null;
-            const remainingDays = getRemainingDays(handoverDate, targetComputeDate);
+            const remainingDays = meta.remaining;
             
             const timePercent = getTimeProgress(stats.startDate, handoverDate);
             
@@ -393,8 +408,8 @@ export default function TodayPage() {
     </div>
   );
 
-  const activeCustomers = filteredCustomers.filter(c => getCustomerStatus(parseSheetData(c.sheetData)) !== "DV – Done");
-  const completedList = filteredCustomers.filter(c => getCustomerStatus(parseSheetData(c.sheetData)) === "DV – Done");
+  const activeCustomers = filteredCustomers.filter(c => statsById.get(c.id)?.status !== "DV – Done");
+  const completedList = filteredCustomers.filter(c => statsById.get(c.id)?.status === "DV – Done");
 
   return (
     <div className="space-y-6">

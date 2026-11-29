@@ -66,7 +66,14 @@ export default function DutySchedulePage() {
   const botToken = settings.dutyTelegramToken || settings.telegramToken || '';
   const groupChatId = settings.dutyTelegramChatId || '';
 
-  const [parsed, setParsed] = useState<ParsedDutyData | null>(null);
+  const [parsed, setParsed] = useState<ParsedDutyData | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('dvhl_duty_cache');
+      return raw ? (JSON.parse(raw) as ParsedDutyData) : null;
+    } catch {
+      return null;
+    }
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selectedWeekIdx, setSelectedWeekIdx] = useState<number | null>(null);
@@ -89,7 +96,13 @@ export default function DutySchedulePage() {
       if (!json.success || !json.data) {
         throw new Error(json.error || 'Không đọc được dữ liệu từ Google Sheet');
       }
-      setParsed(parseDutySheet(json.data));
+      const next = parseDutySheet(json.data);
+      setParsed(next);
+      try {
+        sessionStorage.setItem('dvhl_duty_cache', JSON.stringify(next));
+      } catch {
+        // ignore quota errors
+      }
     } catch (e: any) {
       setError(e?.message || 'Lỗi kết nối khi tải lịch trực');
     } finally {

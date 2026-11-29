@@ -68,7 +68,14 @@ export default function Layout() {
     const bgSync = async () => {
       const { settings, customers, updateCustomer } = useStore.getState();
       if (!settings.googleScriptUrl) return;
-      const active = customers.filter((c) => c.sheetLink && (!c.manualStatus || c.manualStatus === 'paused'));
+      const now = Date.now();
+      const STALE_MS = 15 * 60 * 1000;
+      const active = customers.filter((c) => {
+        if (!c.sheetLink) return false;
+        if (c.manualStatus && c.manualStatus !== 'paused') return false;
+        if (c.lastSheetSync && now - new Date(c.lastSheetSync).getTime() < STALE_MS) return false;
+        return true;
+      });
       for (const c of active) {
         try {
           const match = c.sheetLink!.match(/\/d\/([a-zA-Z0-9-_]+)/);
@@ -86,8 +93,9 @@ export default function Layout() {
         }
       }
     };
-    bgSync();
-    const iv = setInterval(bgSync, 10 * 60 * 1000);
+    // Hoãn đồng bộ ngầm 15 giây sau khi mở trang để ưu tiên tốc độ tương tác ban đầu
+    const startSyncTimer = setTimeout(bgSync, 15000);
+    const iv = setInterval(bgSync, 15 * 60 * 1000);
 
     const meetingReminderLoop = () => {
       const { settings, customers, updateCustomer } = useStore.getState();
@@ -130,6 +138,7 @@ export default function Layout() {
     const iv2 = setInterval(meetingReminderLoop, 60 * 1000);
 
     return () => {
+      clearTimeout(startSyncTimer);
       clearInterval(iv);
       clearInterval(iv2);
     };

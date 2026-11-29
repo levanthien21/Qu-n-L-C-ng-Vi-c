@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { repository } from '../data';
 import { normalizeData } from '../data/localStorageRepository';
+import { readLocalCache } from '../data/supabaseRepository';
 import { buildDemoData } from '../data/seed/demoCustomers';
 import { defaultTemplates } from '../data/seed/templates';
 import { addDays, diffDays, todayStr } from '../domain/dates';
@@ -133,31 +134,52 @@ export const useStore = create<State>((set, get) => {
     settings: DEFAULT_SETTINGS,
 
     async init() {
-      let data = await repository.loadAll();
       const today = todayStr();
-      if (data) {
-        data.settings.googleScriptUrl = data.settings.googleScriptUrl || DEFAULT_SETTINGS.googleScriptUrl;
-        
-        if (data.settings.telegramNotifyProgress === undefined) data.settings.telegramNotifyProgress = DEFAULT_SETTINGS.telegramNotifyProgress;
-        if (data.settings.telegramNotifyMeetings === undefined) data.settings.telegramNotifyMeetings = DEFAULT_SETTINGS.telegramNotifyMeetings;
+      const applyDefaults = (d: AppData): AppData => {
+        d.settings.googleScriptUrl = d.settings.googleScriptUrl || DEFAULT_SETTINGS.googleScriptUrl;
+        if (d.settings.telegramNotifyProgress === undefined) d.settings.telegramNotifyProgress = DEFAULT_SETTINGS.telegramNotifyProgress;
+        if (d.settings.telegramNotifyMeetings === undefined) d.settings.telegramNotifyMeetings = DEFAULT_SETTINGS.telegramNotifyMeetings;
+        return d;
+      };
+
+      const hydrate = (d: AppData) => {
+        applyDefaults(d);
+        set({
+          ready: true,
+          today,
+          templates: d.templates,
+          customers: d.customers,
+          tasks: d.tasks,
+          settings: d.settings,
+        });
+        applyTheme(d.settings.theme);
+      };
+
+      // Stale-While-Revalidate: nếu có cache trong trình duyệt, mở giao diện tức thì (0ms)
+      const cached = readLocalCache();
+      if (cached) {
+        hydrate(cached);
+        sweepRecurring();
+        // Âm thầm đồng bộ dữ liệu mới nhất từ Supabase ở nền
+        void repository.loadAll().then((remote) => {
+          if (remote) {
+            hydrate(remote);
+            sweepRecurring();
+          }
+        }).catch(() => {});
+      } else {
+        let data = await repository.loadAll();
+        if (!data) {
+          const templates = defaultTemplates();
+          buildDemoData(templates, today);
+          data = normalizeData({ templates, customers: [], tasks: [], settings: DEFAULT_SETTINGS });
+          await repository.replaceAll(data);
+        }
+        hydrate(data);
+        sweepRecurring();
       }
-      if (!data) {
-        const templates = defaultTemplates();
-        const demo = buildDemoData(templates, today);
-        data = normalizeData({ templates, customers: [], tasks: [], settings: DEFAULT_SETTINGS });
-        await repository.replaceAll(data);
-      }
-      set({
-        ready: true,
-        today,
-        templates: data.templates,
-        customers: data.customers,
-        tasks: data.tasks,
-        settings: data.settings,
-      });
-      applyTheme(data.settings.theme);
-      sweepRecurring();
-      // Tá»± cáº­p nháº­t khi sang ngÃ y má»›i hoáº·c khi quay láº¡i tab
+
+      // Tự cập nhật khi sang ngày mới hoặc khi quay lại tab
       const onFocus = () => get().refreshToday();
       window.addEventListener('focus', onFocus);
       document.addEventListener('visibilitychange', onFocus);

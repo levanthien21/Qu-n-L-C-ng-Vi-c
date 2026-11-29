@@ -10,32 +10,85 @@ const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
+function workspaceId(): string {
+  return localStorage.getItem('dvhl_workspace') || 'thienbbh';
+}
+
+function cacheKey(): string {
+  return `dvhl_cache_${workspaceId()}`;
+}
+
+export function readLocalCache(): AppData | null {
+  try {
+    const raw = localStorage.getItem(cacheKey());
+    if (!raw) return null;
+    return normalizeData(JSON.parse(raw) as Partial<AppData>);
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalCache(data: AppData): void {
+  try {
+    localStorage.setItem(cacheKey(), JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
 export class SupabaseRepository implements Repository {
+  private memory: AppData | null = null;
+  private writeTimer: ReturnType<typeof setTimeout> | null = null;
+
   private async read(): Promise<AppData | null> {
     try {
       const { data, error } = await supabase
         .from('app_data')
         .select('data')
-        .eq('id', localStorage.getItem('dvhl_workspace') || 'thienbbh')
+        .eq('id', workspaceId())
         .single();
-      
+
       if (error || !data) return null;
-      return normalizeData(data.data as Partial<AppData>);
+      const normalized = normalizeData(data.data as Partial<AppData>);
+      this.memory = normalized;
+      writeLocalCache(normalized);
+      return normalized;
     } catch {
       return null;
     }
   }
 
-  private async write(appData: AppData): Promise<void> {
-    await supabase
-      .from('app_data')
-      .upsert({ id: localStorage.getItem('dvhl_workspace') || 'thienbbh', data: appData });
+  private scheduleWrite(appData: AppData): Promise<void> {
+    this.memory = appData;
+    writeLocalCache(appData);
+
+    if (this.writeTimer) clearTimeout(this.writeTimer);
+    return new Promise((resolve) => {
+      this.writeTimer = setTimeout(async () => {
+        try {
+          await supabase
+            .from('app_data')
+            .upsert({ id: workspaceId(), data: this.memory ?? appData });
+        } catch (e) {
+          console.error('Supabase sync error:', e);
+        } finally {
+          resolve();
+        }
+      }, 350);
+    });
   }
 
   private async mutate(fn: (d: AppData) => void): Promise<void> {
-    const d = (await this.read()) ?? normalizeData({});
-    fn(d);
-    await this.write(d);
+    const base = this.memory ?? readLocalCache() ?? (await this.read()) ?? normalizeData({});
+    const clone: AppData = {
+      ...base,
+      templates: [...base.templates],
+      customers: [...base.customers],
+      tasks: [...base.tasks],
+      settings: { ...base.settings },
+    };
+    fn(clone);
+    await this.scheduleWrite(clone);
   }
 
   async loadAll(): Promise<AppData | null> {
@@ -43,7 +96,10 @@ export class SupabaseRepository implements Repository {
   }
 
   async replaceAll(data: AppData): Promise<void> {
-    await this.write(normalizeData(data));
+    const normalized = normalizeData(data);
+    this.memory = normalized;
+    writeLocalCache(normalized);
+    await supabase.from('app_data').upsert({ id: workspaceId(), data: normalized });
   }
 
   saveCustomer(customer: Customer): Promise<void> {
