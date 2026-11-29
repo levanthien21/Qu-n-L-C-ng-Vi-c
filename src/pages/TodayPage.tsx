@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { parseSheetData, SheetStats } from '../domain/sheetParser';
+import { syncMeetingsFromSheet } from '../domain/meetingSync';
+import { toast } from '../components/Toast';
 import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Clock, CalendarDays, Users, Flame } from 'lucide-react';
 import { Badge, ProgressBar } from '../components/ui';
 import { CustomerFormModal } from '../components/CustomerFormModal';
@@ -102,11 +104,15 @@ export default function TodayPage() {
       if (data.success && data.data) {
          const newStats = parseSheetData(data.data);
          const isDone = getCustomerStatus(newStats) === "DV – Done";
+         const syncedMeetings = syncMeetingsFromSheet(c.meetingNotes, data.data);
          
          const updates: Partial<Customer> = { 
            sheetData: data.data,
            lastSheetSync: new Date().toISOString()
          };
+         if (syncedMeetings.changed) {
+           updates.meetingNotes = syncedMeetings.meetings;
+         }
          
          if (isDone && !c.completedAt) {
            updates.completedAt = new Date().toISOString();
@@ -115,6 +121,11 @@ export default function TodayPage() {
          }
          
          useStore.getState().updateCustomer(c.id, updates);
+         if (syncedMeetings.added > 0) {
+           toast.success(`Đã đồng bộ & tự động tạo ${syncedMeetings.added} lịch hẹn từ Timeline Sheet`);
+         } else {
+           toast.success(`Đã đồng bộ dữ liệu ${c.name}`);
+         }
       } else {
          alert('Lỗi từ Google Sheet: ' + (data.error || 'Unknown'));
       }
@@ -252,10 +263,10 @@ export default function TodayPage() {
                const mIsDone = m.status.toLowerCase().includes('hoàn thành');
                const mIsDoing = m.status.toLowerCase().includes('đang thực hiện');
                return (
-                 <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/50 px-2 py-1.5 rounded border border-slate-100 dark:border-slate-700/50">
+                 <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-800/70 px-2.5 py-1.5 rounded-lg border border-orange-900/15 dark:border-slate-700/70 shadow-sm">
                     <div className="flex items-center gap-2">
-                      <span className="text-slate-600 dark:text-slate-300 font-medium w-16">{name}</span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-100">{formatDateVN(m.start || m.end)}</span>
+                      <span className="text-[var(--text-secondary)] font-semibold w-16">{name}</span>
+                      <span className="font-bold tabular-nums text-[var(--text-primary)]">{formatDateVN(m.start || m.end)}</span>
                     </div>
                     <Badge tone={mIsDone ? 'green' : mIsDoing ? 'orange' : 'slate'}>{m.status || 'Trống'}</Badge>
                  </div>
@@ -325,13 +336,13 @@ export default function TodayPage() {
                           const urgent = !overdue && remainingDays <= 5;
                           const notice = !overdue && !urgent && remainingDays <= 10;
                           return (
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${overdue ? 'bg-red-50 text-red-600 border-red-200' : urgent ? 'bg-orange-50 text-orange-600 border-orange-200' : notice ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-emerald-50 text-emerald-600 border-emerald-200'}`}>
+                            <span className={`text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-full border shadow-sm ${overdue ? 'bg-[#dc2626] text-white border-[#b91c1c]' : urgent ? 'bg-[#ea580c] text-white border-[#c2410c]' : notice ? 'bg-[#d97706] text-white border-[#b45309]' : 'bg-[#15803d] text-white border-[#166534]'}`}>
                                {overdue ? `Trễ ${-remainingDays} ngày` : remainingDays === 0 ? 'Hạn hôm nay' : `Còn ${remainingDays} ngày`}
                             </span>
                           )
                        })()}
                        {isCompletedSection && remainingDays !== null && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-600 border-emerald-200">
+                          <span className="text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-full border shadow-sm bg-[#15803d] text-white border-[#166534]">
                              {remainingDays > 0 ? `Sớm ${remainingDays} ngày` : remainingDays < 0 ? `Trễ ${-remainingDays} ngày` : 'Đúng hạn'}
                           </span>
                        )}
@@ -343,19 +354,19 @@ export default function TodayPage() {
                         const behind = !isDone && (sopPct + 15 < timePercent);
                         
                         return (
-                          <div className="bg-[var(--bg-raised)]/60 border border-[var(--border-hairline)] rounded-lg p-2.5">
-                             <div className="flex justify-between items-center text-[11px] font-medium text-[var(--text-secondary)] mb-1.5">
+                          <div className="bg-white dark:bg-slate-800/80 border border-orange-900/15 dark:border-slate-700 rounded-xl p-2.5 shadow-sm">
+                             <div className="flex justify-between items-center text-xs font-semibold text-[var(--text-primary)] mb-1.5">
                                <span>Tiến độ SOP ({stats.durationDays} ngày)</span>
-                               <span className={`font-mono tabular-nums ${behind ? 'text-[#dc2626]' : 'text-[#15803d]'}`}>{sopPct}% ({sopDone}/48)</span>
+                               <span className={`font-mono font-bold tabular-nums ${behind ? 'text-[#dc2626]' : 'text-[#15803d]'}`}>{sopPct}% ({sopDone}/48)</span>
                              </div>
                              <ProgressBar percent={sopPct} tone={behind ? 'red' : undefined} />
                              
-                             <div className="flex justify-between items-center text-[10px] text-slate-400 mt-1.5 font-medium">
-                               <span>{stats.startDate ? formatDateVN(stats.startDate) : '--'}</span>
-                               <span className="text-slate-700 dark:text-slate-300 font-bold">{handoverDate ? formatDateVN(handoverDate) : '--'}</span>
+                             <div className="flex justify-between items-center text-[11px] mt-1.5 font-semibold tabular-nums">
+                               <span className="text-[var(--text-secondary)]">{stats.startDate ? formatDateVN(stats.startDate) : '--'}</span>
+                               <span className="text-[var(--text-primary)] font-bold">{handoverDate ? formatDateVN(handoverDate) : '--'}</span>
                              </div>
                              
-                             {behind && <div className="text-[9px] text-red-500 mt-1.5 font-medium text-right">⚠ SOP đang chậm hơn thời gian</div>}
+                             {behind && <div className="text-[11px] text-[#dc2626] mt-1.5 font-semibold text-right">⚠ SOP đang chậm hơn thời gian</div>}
                           </div>
                         )
                      })()}

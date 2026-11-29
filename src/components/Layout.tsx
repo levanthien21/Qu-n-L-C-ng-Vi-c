@@ -14,6 +14,7 @@ import {
   Menu,
 } from 'lucide-react';
 import { customerWaitingDays } from '../domain/status';
+import { syncMeetingsFromSheet } from '../domain/meetingSync';
 import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
 
@@ -83,9 +84,11 @@ export default function Layout() {
           const res = await fetch(`${settings.googleScriptUrl}?id=${match[1]}`);
           const data = await res.json();
           if (data.success && data.data) {
+            const syncedMeetings = syncMeetingsFromSheet(c.meetingNotes, data.data);
             updateCustomer(c.id, {
               sheetData: data.data,
               lastSheetSync: new Date().toISOString(),
+              ...(syncedMeetings.changed ? { meetingNotes: syncedMeetings.meetings } : {}),
             });
           }
         } catch (e) {

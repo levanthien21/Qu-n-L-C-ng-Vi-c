@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, Trash2, Undo2, BellRing } from 'lucide-react';
+import { Check, Clock, Trash2, Undo2, BellRing, Pencil, X } from 'lucide-react';
 import DatePicker, { registerLocale } from 'react-datepicker';
 import { vi } from 'date-fns/locale/vi';
 import { useStore } from '../store/useStore';
@@ -60,6 +60,9 @@ export default function SchedulePage() {
   const [date, setDate] = useState<Date | null>(null);
   const [note, setNote] = useState('');
   const [tab, setTab] = useState<'upcoming' | 'today' | 'overdue' | 'done'>('upcoming');
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editDate, setEditDate] = useState<Date | null>(null);
+  const [editNote, setEditNote] = useState('');
 
   useEffect(() => {
     if (!selectableCustomers.some((c) => c.id === customerId)) {
@@ -153,6 +156,57 @@ export default function SchedulePage() {
     updateCustomer(cId, {
       meetingNotes: (c.meetingNotes || []).map((m) => (m.id === mId ? { ...m, done: !m.done } : m)),
     });
+  };
+
+  const startEdit = (cId: string, m: (typeof allMeetings)[number]) => {
+    setEditingKey(`${cId}-${m.id}`);
+    setEditDate(new Date(m.date));
+    setEditNote(m.note || '');
+  };
+
+  const saveEdit = (cId: string, mId: string, customerName: string) => {
+    if (!editDate) return;
+    if (editDate.getTime() < Date.now() - 60000) {
+      toast.error('Không thể đổi lịch về thời điểm trong quá khứ');
+      return;
+    }
+    const c = customers.find((x) => x.id === cId);
+    if (!c) return;
+    const isoDate = toLocalInput(editDate);
+    const nextList = (c.meetingNotes || [])
+      .map((m) =>
+        m.id === mId
+          ? {
+              ...m,
+              date: isoDate,
+              note: editNote.trim() || m.note,
+              notified: false,
+              notified10: false,
+              notified0: false,
+              userEdited: true,
+            }
+          : m,
+      )
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    updateCustomer(cId, { meetingNotes: nextList });
+
+    if (settings.telegramToken && settings.telegramChatId) {
+      const timeStr = editDate.toLocaleString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+      sendTelegramMessage(
+        settings.telegramToken,
+        settings.telegramChatId,
+        `🔄 <b>ĐÃ ĐIỀU CHỈNH LỊCH HẸN</b>\nKhách hàng: <b>${customerName}</b>\nNội dung: ${editNote.trim()}\nThời gian mới: ${timeStr}`,
+      );
+    }
+    setEditingKey(null);
+    toast.success(`Đã cập nhật lịch hẹn với ${customerName}`);
   };
 
   const deleteMeeting = (cId: string, mId: string) => {
@@ -332,56 +386,115 @@ export default function SchedulePage() {
               const t = typeOf(m.type);
               const cd = countdown(m.date);
               const d = new Date(m.date);
+              const key = `${m.customerId}-${m.id}`;
+              const isEditing = editingKey === key;
               return (
                 <div
-                  key={`${m.customerId}-${m.id}`}
-                  className={`py-3 flex flex-wrap sm:flex-nowrap items-center gap-3 ${m.done ? 'opacity-65' : ''}`}
+                  key={key}
+                  className={`py-3 flex flex-col gap-2.5 ${m.done ? 'opacity-65' : ''}`}
                 >
-                  <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg bg-[var(--bg-raised)] border border-[var(--border-hairline)] font-mono">
-                    <span className="text-[10px] text-[var(--text-muted)] leading-none">Th{d.getMonth() + 1}</span>
-                    <span className="text-base font-semibold text-[var(--text-primary)] leading-tight">{pad(d.getDate())}</span>
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-sm text-[var(--text-primary)]">{m.customerName}</span>
-                      <Badge tone={t.tone}>{t.label}</Badge>
-                      <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--text-secondary)]">
-                        <Clock size={12} strokeWidth={1.5} className="text-[var(--text-muted)]" />
-                        {pad(d.getHours())}:{pad(d.getMinutes())}
-                      </span>
-                      {!m.done && <span className={`text-xs ${cd.tone}`}>{cd.text}</span>}
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg bg-[var(--bg-raised)] border border-[var(--border-hairline)] font-mono">
+                      <span className="text-[10px] text-[var(--text-muted)] leading-none">Th{d.getMonth() + 1}</span>
+                      <span className="text-base font-semibold text-[var(--text-primary)] leading-tight">{pad(d.getDate())}</span>
                     </div>
-                    <div className={`mt-0.5 text-[13px] ${m.done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-secondary)]'}`}>
-                      {m.note}
-                    </div>
-                  </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    {!m.done && (
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-sm text-[var(--text-primary)]">{m.customerName}</span>
+                        <Badge tone={t.tone}>{t.label}</Badge>
+                        {m.autoFromSheet && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-300/60">
+                            Tự động từ Sheet
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--text-secondary)]">
+                          <Clock size={12} strokeWidth={1.5} className="text-[var(--text-muted)]" />
+                          {pad(d.getHours())}:{pad(d.getMinutes())}
+                        </span>
+                        {!m.done && <span className={`text-xs ${cd.tone}`}>{cd.text}</span>}
+                      </div>
+                      <div className={`mt-0.5 text-[13px] ${m.done ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-secondary)]'}`}>
+                        {m.note}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!m.done && (
+                        <button
+                          title="Điều chỉnh ngày / giờ hẹn"
+                          onClick={() => (isEditing ? setEditingKey(null) : startEdit(m.customerId, m))}
+                          className="btn-ghost btn-sm !p-2 text-orange-600 hover:bg-orange-100/70"
+                        >
+                          <Pencil size={15} strokeWidth={1.6} />
+                        </button>
+                      )}
+                      {!m.done && (
+                        <button
+                          title="Nhắc qua Telegram"
+                          onClick={() => remindNow(m.customerName, m.date, m.note)}
+                          className="btn-ghost btn-sm !p-2"
+                        >
+                          <BellRing size={15} strokeWidth={1.5} />
+                        </button>
+                      )}
                       <button
-                        title="Nhắc qua Telegram"
-                        onClick={() => remindNow(m.customerName, m.date, m.note)}
+                        title={m.done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã họp'}
+                        onClick={() => toggleDone(m.customerId, m.id)}
                         className="btn-ghost btn-sm !p-2"
                       >
-                        <BellRing size={15} strokeWidth={1.5} />
+                        {m.done ? <Undo2 size={15} strokeWidth={1.5} /> : <Check size={15} strokeWidth={1.5} className="text-[#16a34a]" />}
                       </button>
-                    )}
-                    <button
-                      title={m.done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã họp'}
-                      onClick={() => toggleDone(m.customerId, m.id)}
-                      className="btn-ghost btn-sm !p-2"
-                    >
-                      {m.done ? <Undo2 size={15} strokeWidth={1.5} /> : <Check size={15} strokeWidth={1.5} className="text-[#16a34a]" />}
-                    </button>
-                    <button
-                      title="Xóa lịch hẹn"
-                      onClick={() => deleteMeeting(m.customerId, m.id)}
-                      className="btn-ghost btn-sm !p-2 hover:text-[#dc2626]"
-                    >
-                      <Trash2 size={15} strokeWidth={1.5} />
-                    </button>
+                      <button
+                        title="Xóa lịch hẹn"
+                        onClick={() => deleteMeeting(m.customerId, m.id)}
+                        className="btn-ghost btn-sm !p-2 hover:text-[#dc2626]"
+                      >
+                        <Trash2 size={15} strokeWidth={1.5} />
+                      </button>
+                    </div>
                   </div>
+
+                  {isEditing && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-strong)] p-3">
+                      <DatePicker
+                        selected={editDate}
+                        onChange={(nd: Date | null) => setEditDate(nd)}
+                        showTimeSelect
+                        timeFormat="HH:mm"
+                        timeIntervals={5}
+                        timeCaption="Giờ"
+                        dateFormat="dd/MM/yyyy HH:mm"
+                        locale="vi"
+                        minDate={new Date()}
+                        filterTime={(time) => time.getTime() > Date.now()}
+                        portalId="root"
+                        popperClassName="!z-[9999]"
+                        className="input w-48"
+                      />
+                      <input
+                        type="text"
+                        className="input flex-1 min-w-[180px]"
+                        value={editNote}
+                        onChange={(e) => setEditNote(e.target.value)}
+                        placeholder="Nội dung buổi họp"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => saveEdit(m.customerId, m.id, m.customerName)}
+                        className="btn-primary btn-sm"
+                      >
+                        <Check size={14} /> Lưu giờ mới
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingKey(null)}
+                        className="btn-secondary btn-sm"
+                      >
+                        <X size={14} /> Hủy
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

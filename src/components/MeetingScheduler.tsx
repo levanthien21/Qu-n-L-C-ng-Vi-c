@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, CalendarPlus, Check, Clock, Trash2, Undo2 } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Check, Clock, Pencil, Trash2, Undo2, X } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
 import type { Customer } from '../domain/types';
@@ -38,6 +38,9 @@ export function MeetingScheduler({ customer }: { customer: Customer }) {
   const [type, setType] = useState('kickoff');
   const [date, setDate] = useState<Date | null>(null);
   const [note, setNote] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDate, setEditDate] = useState<Date | null>(null);
+  const [editNote, setEditNote] = useState('');
   const meetings = customer.meetingNotes || [];
 
   const save = (list: NonNullable<Customer['meetingNotes']>) =>
@@ -86,40 +89,110 @@ export function MeetingScheduler({ customer }: { customer: Customer }) {
     const t = typeOf(m.type);
     const cd = countdown(m.date);
     const d = new Date(m.date);
+    const isEditing = editingId === m.id;
     return (
-      <div className={`group flex items-center gap-3 rounded-xl border bg-white p-2.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800 ${past ? 'opacity-70' : 'border-orange-200 dark:border-orange-900/50'}`}>
-        <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-md shadow-orange-500/30">
-          <span className="text-[10px] font-semibold uppercase leading-none">Th{d.getMonth() + 1}</span>
-          <span className="text-lg font-extrabold leading-tight">{pad(d.getDate())}</span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${t.cls}`}>{t.label}</span>
-            <span className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-              <Clock size={11} /> {pad(d.getHours())}:{pad(d.getMinutes())}
-            </span>
-            {!past && <span className={`text-[11px] ${cd.tone}`}>{cd.text}</span>}
+      <div className={`group flex flex-col gap-2 rounded-xl border bg-white p-2.5 shadow-sm transition-all duration-200 dark:bg-slate-800 ${past ? 'opacity-70' : 'border-orange-200 dark:border-orange-900/50'}`}>
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-md shadow-orange-500/30">
+            <span className="text-[10px] font-semibold uppercase leading-none">Th{d.getMonth() + 1}</span>
+            <span className="text-lg font-extrabold leading-tight">{pad(d.getDate())}</span>
           </div>
-          <div className={`mt-0.5 truncate text-sm ${m.done ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-100'}`} title={m.note}>
-            {m.note}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${t.cls}`}>{t.label}</span>
+              <span className="flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <Clock size={11} /> {pad(d.getHours())}:{pad(d.getMinutes())}
+              </span>
+              {!past && <span className={`text-[11px] ${cd.tone}`}>{cd.text}</span>}
+            </div>
+            <div className={`mt-0.5 truncate text-sm ${m.done ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-100'}`} title={m.note}>
+              {m.note}
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-1 opacity-75 transition-opacity group-hover:opacity-100">
+            {!m.done && (
+              <button
+                type="button"
+                title="Đổi ngày / giờ họp"
+                onClick={() => {
+                  if (isEditing) {
+                    setEditingId(null);
+                  } else {
+                    setEditingId(m.id);
+                    setEditDate(new Date(m.date));
+                    setEditNote(m.note || '');
+                  }
+                }}
+                className="rounded-lg p-1.5 text-orange-600 hover:bg-orange-50"
+              >
+                <Pencil size={15} />
+              </button>
+            )}
+            <button
+              type="button"
+              title={m.done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã họp xong'}
+              onClick={() => save(meetings.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)))}
+              className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
+            >
+              {m.done ? <Undo2 size={15} /> : <Check size={15} />}
+            </button>
+            <button
+              type="button"
+              title="Xóa lịch hẹn"
+              onClick={() => save(meetings.filter((x) => x.id !== m.id))}
+              className="rounded-lg p-1.5 text-red-500 hover:bg-red-50"
+            >
+              <Trash2 size={15} />
+            </button>
           </div>
         </div>
-        <div className="flex shrink-0 gap-1 opacity-60 transition-opacity group-hover:opacity-100">
-          <button
-            title={m.done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã họp xong'}
-            onClick={() => save(meetings.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)))}
-            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
-          >
-            {m.done ? <Undo2 size={15} /> : <Check size={15} />}
-          </button>
-          <button
-            title="Xóa lịch hẹn"
-            onClick={() => save(meetings.filter((x) => x.id !== m.id))}
-            className="rounded-lg p-1.5 text-red-500 hover:bg-red-50"
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
+        {isEditing && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-orange-50/80 p-2 border border-orange-200">
+            <DatePicker
+              selected={editDate}
+              onChange={(nd: Date | null) => setEditDate(nd)}
+              showTimeSelect
+              timeFormat="HH:mm"
+              timeIntervals={5}
+              timeCaption="Giờ"
+              dateFormat="dd/MM/yyyy HH:mm"
+              locale="vi"
+              minDate={new Date()}
+              portalId="root"
+              popperClassName="!z-[9999]"
+              className="input w-44 text-xs"
+            />
+            <input
+              type="text"
+              className="input flex-1 min-w-[140px] text-xs"
+              value={editNote}
+              onChange={(e) => setEditNote(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!editDate) return;
+                const isoDate = toLocalInput(editDate);
+                save(
+                  meetings
+                    .map((x) =>
+                      x.id === m.id
+                        ? { ...x, date: isoDate, note: editNote.trim() || x.note, notified: false, notified10: false, notified0: false, userEdited: true }
+                        : x,
+                    )
+                    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
+                );
+                setEditingId(null);
+              }}
+              className="btn-primary btn-sm"
+            >
+              <Check size={13} /> Lưu
+            </button>
+            <button type="button" onClick={() => setEditingId(null)} className="btn-secondary btn-sm">
+              <X size={13} />
+            </button>
+          </div>
+        )}
       </div>
     );
   };

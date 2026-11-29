@@ -1,10 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 
-export default async function handler(_req: any, res: any) {
+export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
   res.setHeader('Surrogate-Control', 'no-store');
+  const forceBriefing = req?.query?.briefing === '1';
+  const forceSync = req?.query?.sync === '1' || forceBriefing;
   try {
     const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://nccbtvknetlnnakpsnvr.supabase.co';
     const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_ipeOUgEM0W09kvBmcKFQ_Q_4_3W-bCH';
@@ -103,17 +105,59 @@ export default async function handler(_req: any, res: any) {
         continue;
       }
 
-      // Helper to classify active vs done
-      const isCustomerDone = (c: any): boolean => {
-        if (c.manualStatus === 'completed' || c.manualStatus === 'DV – Done') return true;
+      // Helper to classify active vs done & stage
+      const getCustomerStage = (c: any): string => {
+        if (c.manualStatus === 'completed' || c.manualStatus === 'DV – Done') return 'DV – Done';
         const milestones = parseMilestones(c.sheetData);
         const getSt = (kw: string) => {
           const m = milestones.find((x: any) => x.name.toLowerCase().includes(kw));
           return m ? String(m.status || '').toLowerCase() : '';
         };
-        const doneCheck = (s: string) => s.includes('hoàn thành') || s.includes('xong');
-        return doneCheck(getSt('nghiệm thu')) || doneCheck(getSt('buổi 3'));
+        const isDone = (s: string) => s.includes('hoàn thành') || s.includes('xong');
+        const isDoing = (s: string) => s.includes('đang thực hiện') || isDone(s);
+        if (isDone(getSt('nghiệm thu')) || isDone(getSt('buổi 3'))) return 'DV – Done';
+        if (isDoing(getSt('vận hành')) || isDoing(getSt('actual run'))) return 'DV – Actual Run';
+        if (isDoing(getSt('setup')) || isDoing(getSt('set ai'))) return 'DV – Test AI';
+        if (isDone(getSt('kick-off')) || isDone(getSt('kick off'))) return 'DV – CB Kiến Thức';
+        return 'DV-Gets';
       };
+      const isCustomerDone = (c: any): boolean => getCustomerStage(c) === 'DV – Done';
+
+      // --- 0.5 SERVER-SIDE AUTO-SYNC GOOGLE SHEETS & AUTO-SCHEDULE TIMELINE MEETINGS ---
+      const gasUrlForSync =
+        settings.googleScriptUrl ||
+        'https://script.google.com/macros/s/AKfycbx7jw3ZTcMh0t6ROz4wL6kYsVnvBzj_RPxZZh9HAhMGfACUcFL3ZXrxjv0AME17O6I/exec';
+      const lastCronSyncMs = settings.lastCronSheetSync ? new Date(settings.lastCronSheetSync).getTime() : 0;
+      const shouldAutoSyncSheets = forceSync || now - lastCronSyncMs > 2 * 3600 * 1000;
+      if (shouldAutoSyncSheets && gasUrlForSync) {
+        const toSync = customers.filter((c: any) => c.sheetLink && !isCustomerDone(c));
+        const BATCH = 5;
+        for (let i = 0; i < toSync.length; i += BATCH) {
+          const slice = toSync.slice(i, i + BATCH);
+          await Promise.all(
+            slice.map(async (c: any) => {
+              const mId = String(c.sheetLink || '').match(/\/d\/([a-zA-Z0-9-_]+)/);
+              if (!mId) return;
+              try {
+                const sRes = await fetch(`${gasUrlForSync}?id=${mId[1]}`);
+                const sJson = await sRes.json();
+                if (sJson.success && sJson.data) {
+                  c.sheetData = sJson.data;
+                  c.lastSheetSync = new Date(now).toISOString();
+                  // Tự động tạo/cập nhật lịch hẹn từ Timeline Sheet
+                  const autoRes = syncCronMeetingsFromSheet(c.meetingNotes, sJson.data, currentDateStr);
+                  if (autoRes.changed) c.meetingNotes = autoRes.meetings;
+                  hasUpdates = true;
+                }
+              } catch {
+                // ignore single sheet failure
+              }
+            }),
+          );
+        }
+        settings.lastCronSheetSync = new Date(now).toISOString();
+        hasUpdates = true;
+      }
 
       // --- 1. TIMELINE REMINDER (ONCE A DAY) ---
       if (settings.lastTimelineReminder !== currentDateStr) {
@@ -152,21 +196,39 @@ export default async function handler(_req: any, res: any) {
             .map((m: any) => `${String(m.date).slice(11, 16)} · ${c.name} (${m.note})`),
         );
 
-        // 09:00 Morning Report
-        if (vnHour === 9 && vnMin < 25 && settings.lastMorningReport !== currentDateStr) {
-          const planTxt = todayPlans.length
-            ? todayPlans.map((p: any, i: number) => `${i + 1}. ${p.text}`).join('\n')
-            : '- Chưa nhập kế hoạch ngày trên web';
-          const mtgTxt = todayMeetings.length ? todayMeetings.map((x: string) => `• ${x}`).join('\n') : '- Không có lịch họp hôm nay';
+        // 08:30-09:25 Morning Agent Digest (full progress + meetings + risk alerts + AI summary)
+        if (forceBriefing || (vnHour === 8 && vnMin >= 30 && settings.lastMorningReport !== currentDateStr) || (vnHour === 9 && vnMin < 25 && settings.lastMorningReport !== currentDateStr)) {
+          const progressLines = activeCustomers.map((c: any, idx: number) => {
+            const stage = getCustomerStage(c);
+            const sopDone = Math.min(Object.values(c.sopChecklist || {}).filter(Boolean).length, 48);
+            const sopPct = Math.round((sopDone / 48) * 100);
+            const rem = calcCustomerRemainingDays(c, currentDateStr);
+            const remLabel = rem === null ? '' : rem < 0 ? ` · 🔴 TRỄ ${-rem} ngày` : rem <= 5 ? ` · 🟠 Còn ${rem} ngày` : ` · Còn ${rem} ngày`;
+            return `${idx + 1}. <b>${c.name}</b>\n   ↳ ${stage} | SOP ${sopPct}% (${sopDone}/48)${remLabel}`;
+          });
+
+          const tomorrowMeetings = customers.flatMap((c: any) =>
+            (c.meetingNotes || [])
+              .filter((m: any) => !m.done && String(m.date || '').startsWith(tomorrowDateStr))
+              .map((m: any) => `${String(m.date).slice(11, 16)} · ${c.name} (${m.note})`),
+          );
+
+          const mtgTxt = todayMeetings.length ? todayMeetings.map((x: string) => `• ${x}`).join('\n') : '• Không có lịch họp hôm nay';
+          const tmrMtgTxt = tomorrowMeetings.length ? `\n\n📅 <b>Lịch họp ngày mai:</b>\n${tomorrowMeetings.map((x: string) => `• ${x}`).join('\n')}` : '';
+
           const msg =
-            `☀️ <b>NHẮC BÁO CÁO SÁNG 09:00 (${vnDay}/${vnMonth})</b>\n\n` +
-            `📌 <b>Khách đang triển khai:</b> ${activeCustomers.length} | <b>Đã xong:</b> ${doneCustomers.length}\n\n` +
-            `<b>Kế hoạch hôm nay:</b>\n${planTxt}\n\n` +
-            `<b>Lịch họp hôm nay:</b>\n${mtgTxt}\n\n` +
-            `👉 Vào mục <b>Báo cáo tự động</b> trên web để copy gửi nhóm ngay!`;
+            `🤖 <b>TRỢ LÝ GIÁM SÁT TIẾN ĐỘ HÀNG NGÀY (${vnDay}/${vnMonth})</b>\n` +
+            `📌 Đang triển khai: <b>${activeCustomers.length}</b> | Đã hoàn thành: <b>${doneCustomers.length}</b>\n\n` +
+            `<b>📊 TIẾN ĐỘ TỪNG KHÁCH ĐANG CHẠY:</b>\n` +
+            (progressLines.length ? progressLines.join('\n') : '• Không có khách đang triển khai') +
+            `\n\n⏰ <b>LỊCH HỌP HÔM NAY:</b>\n${mtgTxt}${tmrMtgTxt}\n\n` +
+            `<i>Dữ liệu đã được tự động đồng bộ trực tiếp từ Google Sheet.</i>`;
+
           await sendTelegram(token, chatId, msg);
-          settings.lastMorningReport = currentDateStr;
-          hasUpdates = true;
+          if (!forceBriefing) {
+            settings.lastMorningReport = currentDateStr;
+            hasUpdates = true;
+          }
         }
 
         // 17:30 Evening Report
@@ -440,4 +502,62 @@ function buildDutyCronMsg(data: Record<string, any[][]>, todayDDMM: string, tmrD
     `\n\n📅 <b>Trực ngày mai (${tmrDDMM}):</b> ${tmrStaff.length ? tmrStaff.join(' + ') : 'Chưa có dữ liệu'}\n\n` +
     `💡 Gõ <code>/homnay</code>, <code>/tuan</code>, <code>/tim [tên/ngày]</code>, <code>/sdt</code> để tra cứu nhanh!`
   );
+}
+
+function syncCronMeetingsFromSheet(existing: any[] | undefined, sheetData: any, todayStr: string): { meetings: any[]; changed: boolean } {
+  const list = [...(existing || [])];
+  if (!sheetData) return { meetings: list, changed: false };
+  const milestones = parseMilestones(sheetData);
+  const specs = [
+    { id: 'auto_sheet_kickoff', type: 'kickoff', label: 'Kick-off (Tự động từ Sheet)', match: (n: string) => n.includes('kick-off') || n.includes('kick off') },
+    { id: 'auto_sheet_buoi2', type: 'b2', label: 'Buổi 2 (Tự động từ Sheet)', match: (n: string) => n.includes('buổi 2') },
+    { id: 'auto_sheet_buoi3', type: 'b3', label: 'Buổi 3 / Nghiệm thu (Tự động từ Sheet)', match: (n: string) => n.includes('buổi 3') || n.includes('nghiệm thu') },
+  ];
+  let changed = false;
+  for (const spec of specs) {
+    const m = milestones.find((x: any) => spec.match(String(x.name || '').toLowerCase()));
+    if (!m) continue;
+    const st = String(m.status || '').toLowerCase();
+    const isDone = st.includes('hoàn thành') || st.includes('xong');
+    const dateStr = String(m.start || m.end || '').slice(0, 10);
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+    const idx = list.findIndex((x: any) => x.id === spec.id);
+    if (isDone) {
+      if (idx >= 0 && !list[idx].done) {
+        list[idx] = { ...list[idx], done: true };
+        changed = true;
+      }
+      continue;
+    }
+    if (!valid || dateStr < todayStr) continue;
+    if (idx >= 0) {
+      if (!list[idx].userEdited && String(list[idx].date || '').slice(0, 10) !== dateStr) {
+        const hhmm = String(list[idx].date || '').length >= 16 ? String(list[idx].date).slice(11, 16) : '09:00';
+        list[idx] = { ...list[idx], date: `${dateStr}T${hhmm}`, done: false, notified: false, notified10: false, notified0: false };
+        changed = true;
+      }
+    } else {
+      const dup = list.some((x: any) => !x.done && String(x.date || '').slice(0, 10) === dateStr && x.type === spec.type);
+      if (!dup) {
+        list.push({ id: spec.id, date: `${dateStr}T09:00`, note: spec.label, type: spec.type, autoFromSheet: true });
+        changed = true;
+      }
+    }
+  }
+  if (changed) list.sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  return { meetings: list, changed };
+}
+
+function calcCustomerRemainingDays(c: any, todayStr: string): number | null {
+  const milestones = parseMilestones(c.sheetData);
+  const dates = milestones
+    .map((m: any) => String(m.start || m.end || '').slice(0, 10))
+    .filter((d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  const startStr = dates[0] || (typeof c.startDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(c.startDate) ? c.startDate.slice(0, 10) : null);
+  if (!startStr) return null;
+  const durationDays = String(c.name || '').toLowerCase().includes('b2c') || String(c.name || '').toLowerCase().includes('499k') ? 7 : 30;
+  const endMs = new Date(startStr + 'T00:00:00Z').getTime() + durationDays * 86400000;
+  const todayMs = new Date(todayStr + 'T00:00:00Z').getTime();
+  return Math.round((endMs - todayMs) / 86400000);
 }

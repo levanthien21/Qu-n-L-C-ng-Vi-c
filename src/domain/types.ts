@@ -176,7 +176,7 @@ export interface Customer {
   completedAt?: string;
   isDemo?: boolean;
   sopChecklist?: Record<string, boolean>;
-  meetingNotes?: { id: string; date: string; note: string; notified?: boolean; notified10?: boolean; notified0?: boolean; type?: string; done?: boolean }[];
+  meetingNotes?: { id: string; date: string; note: string; notified?: boolean; notified10?: boolean; notified0?: boolean; type?: string; done?: boolean; autoFromSheet?: boolean; userEdited?: boolean }[];
   careCycles?: Record<string, {
     early?: { done: boolean; at?: string; note?: string };
     mid?: { done: boolean; at?: string; note?: string };

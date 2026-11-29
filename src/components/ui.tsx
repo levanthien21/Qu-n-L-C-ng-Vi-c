@@ -7,28 +7,28 @@ import type { CustomerStatusKey } from '../domain/types';
 export type Tone = 'red' | 'yellow' | 'green' | 'blue' | 'gray' | 'purple' | 'orange' | 'slate' | 'dark-green' | 'dark-yellow' | 'dark-blue';
 
 const TONE: Record<Tone, string> = {
-  red: 'bg-[#ff3b30]/10 text-[#d70015] ring-[#ff3b30]/20 dark:bg-[#ff453a]/20 dark:text-[#ff6961] dark:ring-[#ff453a]/30',
-  yellow: 'bg-[#ff9500]/15 text-[#b25000] ring-[#ff9500]/25 dark:bg-[#ff9f0a]/20 dark:text-[#ffb340] dark:ring-[#ff9f0a]/30',
-  green: 'bg-[#34c759]/15 text-[#1c7d36] ring-[#34c759]/25 dark:bg-[#30d158]/20 dark:text-[#30d158] dark:ring-[#30d158]/30',
-  blue: 'bg-[#0064e0]/10 text-[#0064e0] ring-[#0064e0]/20 dark:bg-[#0a84ff]/20 dark:text-[#409cff] dark:ring-[#0a84ff]/30',
-  gray: 'bg-[#f0f2f5] text-[#424245] ring-black/10 dark:bg-[#2c2c2e] dark:text-[#d1d1d6] dark:ring-white/10',
-  purple: 'bg-[#af52de]/10 text-[#8944ab] ring-[#af52de]/25 dark:bg-[#bf5af2]/20 dark:text-[#da8fff] dark:ring-[#bf5af2]/30',
-  orange: 'bg-[#ff9500]/15 text-[#c93400] ring-[#ff9500]/25 dark:bg-[#ff9f0a]/20 dark:text-[#ffb340] dark:ring-[#ff9f0a]/30',
-  slate: 'bg-[#f0f2f5] text-[#424245] ring-black/10 dark:bg-[#2c2c2e] dark:text-[#d1d1d6] dark:ring-white/10',
-  'dark-green': 'bg-[#34c759] text-white ring-[#28a745] dark:bg-[#30d158] dark:text-[#042f13] dark:ring-[#30d158]',
-  'dark-yellow': 'bg-[#ff9500] text-white ring-[#e08200] dark:bg-[#ff9f0a] dark:text-[#291700] dark:ring-[#ff9f0a]',
-  'dark-blue': 'bg-[#0064e0] text-white ring-[#0052b8] dark:bg-[#0a84ff] dark:text-white dark:ring-[#0a84ff]',
+  red: 'bg-[#dc2626] text-white ring-[#b91c1c] shadow-sm',
+  yellow: 'bg-[#d97706] text-white ring-[#b45309] shadow-sm',
+  green: 'bg-[#15803d] text-white ring-[#166534] shadow-sm',
+  blue: 'bg-[#1d4ed8] text-white ring-[#1e40af] shadow-sm',
+  gray: 'bg-[#e7ddd2] text-[#29201a] ring-[#c8b6a3] dark:bg-[#2c2c2e] dark:text-[#e5e5ea] dark:ring-white/15',
+  purple: 'bg-[#7c3aed] text-white ring-[#6d28d9] shadow-sm',
+  orange: 'bg-[#ea580c] text-white ring-[#c2410c] shadow-sm',
+  slate: 'bg-[#e7ddd2] text-[#29201a] ring-[#c8b6a3] dark:bg-[#2c2c2e] dark:text-[#e5e5ea] dark:ring-white/15',
+  'dark-green': 'bg-[#15803d] text-white ring-[#166534] shadow-sm',
+  'dark-yellow': 'bg-[#ea580c] text-white ring-[#c2410c] shadow-sm',
+  'dark-blue': 'bg-[#1d4ed8] text-white ring-[#1e40af] shadow-sm',
 };
 
 const DOT: Record<Tone, string> = {
-  red: 'bg-[#ff3b30]',
-  yellow: 'bg-[#ff9500]',
-  green: 'bg-[#34c759]',
-  blue: 'bg-[#0064e0]',
-  gray: 'bg-[#86868b]',
-  purple: 'bg-[#af52de]',
-  orange: 'bg-[#ff9500]',
-  slate: 'bg-[#86868b]',
+  red: 'bg-white',
+  yellow: 'bg-white',
+  green: 'bg-white',
+  blue: 'bg-white',
+  gray: 'bg-[#574a40]',
+  purple: 'bg-white',
+  orange: 'bg-white',
+  slate: 'bg-[#574a40]',
   'dark-green': 'bg-white',
   'dark-yellow': 'bg-white',
   'dark-blue': 'bg-white',
@@ -38,7 +38,7 @@ export function Badge({ tone = 'slate', children, title }: { tone?: Tone; childr
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TONE[tone]}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${TONE[tone]}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${DOT[tone]}`} />
       {children}
@@ -72,7 +72,7 @@ export function ProgressBar({ percent, tone }: { percent: number; tone?: 'indigo
     barColor = 'bg-[#ff9500]';
   }
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-[#e5e5ea] dark:bg-[#2c2c2e]">
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#dfd1c2] dark:bg-[#2c2c2e] ring-1 ring-inset ring-black/5">
       <div
         className={`h-full rounded-full transition-[width] duration-300 ease-out ${barColor}`}
         style={{ width: `${pct}%` }}
