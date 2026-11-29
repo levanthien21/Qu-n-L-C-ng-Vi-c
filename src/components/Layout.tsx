@@ -18,16 +18,16 @@ import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
 
 const MAIN_NAV = [
-  { to: '/', label: 'Bảng điều khiển', icon: ListChecks, end: true },
-  { to: '/lich-hop', label: 'Lịch họp', icon: CalendarDays, end: false },
-  { to: '/lich-truc', label: 'Lịch trực team', icon: ShieldCheck, end: false },
-  { to: '/cham-soc', label: 'Chăm sóc khách', icon: HeartHandshake, end: false },
-  { to: '/bao-cao', label: 'Báo cáo', icon: FileText, end: false },
-  { to: '/tro-ly-ai', label: 'Trợ lý AI', icon: Bot, end: false },
+  { to: '/', label: 'Bảng điều khiển', icon: ListChecks, end: true, badge: 'from-orange-500 to-red-500' },
+  { to: '/lich-hop', label: 'Lịch họp', icon: CalendarDays, end: false, badge: 'from-blue-500 to-indigo-600' },
+  { to: '/lich-truc', label: 'Lịch trực team', icon: ShieldCheck, end: false, badge: 'from-emerald-500 to-teal-600' },
+  { to: '/cham-soc', label: 'Chăm sóc khách', icon: HeartHandshake, end: false, badge: 'from-rose-500 to-pink-600' },
+  { to: '/bao-cao', label: 'Báo cáo', icon: FileText, end: false, badge: 'from-amber-500 to-orange-600' },
+  { to: '/tro-ly-ai', label: 'Trợ lý AI', icon: Bot, end: false, badge: 'from-violet-500 to-purple-600' },
 ];
 
 const SECONDARY_NAV = [
-  { to: '/cai-dat', label: 'Cài đặt', icon: SettingsIcon, end: false },
+  { to: '/cai-dat', label: 'Cài đặt', icon: SettingsIcon, end: false, badge: 'from-slate-600 to-slate-800' },
 ];
 
 function ThemeToggle() {
@@ -135,16 +135,16 @@ export default function Layout() {
     };
   }, [today]);
 
-  const NavItem = ({ to, label, icon: Icon, end }: any) => {
+  const NavItem = ({ to, label, icon: Icon, end, badge }: any) => {
     return (
       <NavLink
         to={to}
         end={end}
         className={({ isActive }) =>
-          `flex h-10 items-center gap-3 rounded-[10px] px-3 text-[14px] transition-colors duration-150 ${
+          `flex h-11 items-center gap-3 rounded-xl px-2.5 text-[14px] transition-all duration-150 ${
             isActive
-              ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-              : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]'
+              ? 'bg-gradient-to-r from-[#ff6a13] to-[#ea3c0c] font-semibold text-white shadow-md shadow-orange-500/30'
+              : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
           }`
         }
         onClick={() => {
@@ -153,11 +153,13 @@ export default function Layout() {
       >
         {({ isActive }) => (
           <>
-            <Icon
-              size={17}
-              strokeWidth={isActive ? 2 : 1.6}
-              className={isActive ? 'text-[var(--accent)] shrink-0' : 'text-[var(--text-muted)] shrink-0'}
-            />
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-sm ${
+                isActive ? 'bg-white/20 text-white' : `bg-gradient-to-br ${badge} text-white`
+              }`}
+            >
+              <Icon size={15} strokeWidth={2} />
+            </span>
             <span className="truncate">{label}</span>
           </>
         )}

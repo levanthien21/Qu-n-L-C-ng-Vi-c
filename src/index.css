@@ -3,45 +3,46 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Apple HIG + Meta Business Suite Design Tokens (Warm Brand Orange Canvas) */
+/* Rich Brand Orange + Apple macOS Vibrant Design Tokens */
 :root {
-  --bg-page: #fff7ef;
+  --bg-page: #fce7d2;
   --bg-card: #ffffff;
-  --bg-raised: #fff2e6;
-  --bg-sidebar: rgba(255, 255, 255, 0.84);
-  --border-hairline: rgba(234, 88, 12, 0.1);
-  --border-strong: rgba(234, 88, 12, 0.2);
-  --text-primary: #1d1d1f;
-  --text-secondary: #424245;
-  --text-muted: #78716c;
-  --accent: #ff5a1f;
-  --accent-hover: #e5480f;
-  --accent-soft: #ffede5;
-  --accent-ring: rgba(255, 90, 31, 0.18);
+  --bg-raised: #fff1e4;
+  --bg-sidebar: rgba(255, 250, 245, 0.92);
+  --border-hairline: rgba(234, 88, 12, 0.14);
+  --border-strong: rgba(234, 88, 12, 0.28);
+  --text-primary: #1a1614;
+  --text-secondary: #433a34;
+  --text-muted: #786a60;
+  --accent: #f95316;
+  --accent-hover: #dc3f08;
+  --accent-soft: #ffe7d9;
+  --accent-ring: rgba(249, 83, 22, 0.24);
 }
 
 html.dark {
-  --bg-page: #111113;
-  --bg-card: #1c1c1e;
-  --bg-raised: #2c2c2e;
-  --bg-sidebar: rgba(28, 28, 30, 0.88);
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --text-primary: #f5f5f7;
-  --text-secondary: #d1d1d6;
-  --text-muted: #8e8e93;
-  --accent: #ff6b35;
-  --accent-hover: #ff5a1f;
-  --accent-soft: rgba(255, 107, 53, 0.16);
-  --accent-ring: rgba(255, 107, 53, 0.24);
+  --bg-page: #111014;
+  --bg-card: #1b1a20;
+  --bg-raised: #27252e;
+  --bg-sidebar: rgba(24, 22, 29, 0.92);
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-primary: #f8f7fa;
+  --text-secondary: #d4d1dc;
+  --text-muted: #9893a6;
+  --accent: #ff6b2b;
+  --accent-hover: #f95316;
+  --accent-soft: rgba(255, 107, 43, 0.2);
+  --accent-ring: rgba(255, 107, 43, 0.28);
 }
 
 @layer base {
   html {
     background-color: var(--bg-page);
     background-image:
-      radial-gradient(950px 520px at 100% -10%, rgba(255, 138, 61, 0.2), transparent 62%),
-      radial-gradient(760px 440px at -10% 110%, rgba(255, 106, 19, 0.15), transparent 62%);
+      radial-gradient(900px 540px at 100% -5%, rgba(255, 107, 36, 0.32), transparent 62%),
+      radial-gradient(820px 500px at -5% 105%, rgba(249, 115, 22, 0.28), transparent 60%),
+      linear-gradient(160deg, #fff1e2 0%, #fde4ca 55%, #fbd9b9 100%);
     background-attachment: fixed;
     color: var(--text-primary);
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Instrument Sans', 'Segoe UI', Roboto, sans-serif;
@@ -51,8 +52,8 @@ html.dark {
   }
   html.dark {
     background-image:
-      radial-gradient(900px 500px at 100% -10%, rgba(255, 106, 19, 0.16), transparent 60%),
-      radial-gradient(700px 420px at -10% 110%, rgba(255, 138, 61, 0.1), transparent 60%);
+      radial-gradient(900px 520px at 100% -10%, rgba(255, 106, 19, 0.22), transparent 60%),
+      radial-gradient(750px 440px at -10% 110%, rgba(249, 115, 22, 0.16), transparent 60%);
   }
   body {
     @apply min-h-screen;
@@ -74,11 +75,11 @@ html.dark {
     height: 8px;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0.16);
+    background-color: rgba(234, 88, 12, 0.32);
     border-radius: 9999px;
   }
-  html.dark ::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.18);
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(234, 88, 12, 0.55);
   }
   ::-webkit-scrollbar-track {
     background: transparent;
@@ -90,11 +91,12 @@ html.dark {
     background-color: var(--bg-card);
     border: 1px solid var(--border-hairline);
     border-radius: 16px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.035), 0 1px 2px rgba(0, 0, 0, 0.025);
-    transition: box-shadow 180ms cubic-bezier(0.25, 0.1, 0.25, 1), border-color 180ms ease;
+    box-shadow: 0 4px 16px rgba(180, 65, 10, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: box-shadow 180ms ease, border-color 180ms ease;
   }
   .card:hover {
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.055), 0 1px 3px rgba(0, 0, 0, 0.03);
+    border-color: var(--border-strong);
+    box-shadow: 0 8px 24px rgba(180, 65, 10, 0.12), 0 2px 5px rgba(0, 0, 0, 0.05);
   }
   .input {
     width: 100%;
@@ -124,11 +126,11 @@ html.dark {
     display: block;
     margin-bottom: 6px;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text-secondary);
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 font-medium disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 font-semibold disabled:cursor-not-allowed disabled:opacity-50;
     border-radius: 10px;
     padding: 8px 15px;
     font-size: 13.5px;
@@ -140,40 +142,41 @@ html.dark {
   }
   .btn-primary {
     @apply btn;
-    background-color: var(--accent);
+    background: linear-gradient(135deg, #ff6a13 0%, #ea3c0c 100%);
     color: #ffffff;
+    box-shadow: 0 4px 12px rgba(234, 60, 12, 0.3);
   }
   .btn-primary:hover:not(:disabled) {
-    background-color: var(--accent-hover);
-    box-shadow: 0 2px 8px rgba(255, 90, 31, 0.28);
+    background: linear-gradient(135deg, #f45c08 0%, #d43106 100%);
+    box-shadow: 0 6px 16px rgba(234, 60, 12, 0.4);
   }
   .btn-secondary {
     @apply btn;
-    background-color: var(--bg-raised);
-    border: 1px solid transparent;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-strong);
     color: var(--text-primary);
   }
   .btn-secondary:hover:not(:disabled) {
-    background-color: #e4e6eb;
-  }
-  html.dark .btn-secondary:hover:not(:disabled) {
-    background-color: #3a3a3c;
+    background-color: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .btn-danger {
     @apply btn;
-    background-color: #ff3b30;
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
     color: #ffffff;
+    box-shadow: 0 3px 10px rgba(220, 38, 38, 0.25);
   }
   .btn-danger:hover:not(:disabled) {
-    background-color: #e02e24;
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
   }
   .btn-ghost {
     @apply btn;
     color: var(--text-secondary);
   }
   .btn-ghost:hover:not(:disabled) {
-    background-color: var(--bg-raised);
-    color: var(--text-primary);
+    background-color: var(--accent-soft);
+    color: var(--accent);
   }
   .btn-sm {
     padding: 6px 11px;
@@ -187,24 +190,26 @@ html.dark {
     align-items: center;
     gap: 8px;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.01em;
     color: var(--text-primary);
   }
   .page-title {
     font-size: 24px;
     line-height: 30px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--text-primary);
   }
   .page-sub {
     font-size: 13.5px;
     line-height: 20px;
-    color: var(--text-muted);
+    color: var(--text-secondary);
   }
   .gradient-text {
-    color: var(--text-primary);
+    background: linear-gradient(135deg, #ff5a1f 0%, #d92d0c 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
   }
 }
 
@@ -212,13 +217,13 @@ tbody tr {
   transition: background-color 120ms ease;
 }
 tbody tr:hover {
-  background-color: rgba(255, 90, 31, 0.035);
+  background-color: rgba(255, 90, 31, 0.06);
 }
 html.dark tbody tr:hover {
-  background-color: rgba(255, 255, 255, 0.035);
+  background-color: rgba(255, 107, 43, 0.08);
 }
 
-/* DatePicker — Apple HIG / macOS style */
+/* DatePicker */
 .react-datepicker-wrapper {
   width: 100%;
 }
@@ -226,15 +231,15 @@ html.dark tbody tr:hover {
   z-index: 9999 !important;
 }
 .react-datepicker {
-  border: 1px solid var(--border-hairline) !important;
+  border: 1px solid var(--border-strong) !important;
   background-color: var(--bg-card) !important;
   color: var(--text-primary) !important;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Instrument Sans', sans-serif !important;
   border-radius: 16px !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 16px 40px rgba(180, 65, 10, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08) !important;
 }
 .react-datepicker__header {
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-raised) !important;
   border-bottom: 1px solid var(--border-hairline) !important;
   border-top-left-radius: 16px !important;
   border-top-right-radius: 16px !important;
@@ -244,12 +249,12 @@ html.dark tbody tr:hover {
 .react-datepicker-time__header,
 .react-datepicker-year-header {
   color: var(--text-primary) !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   font-size: 13.5px !important;
 }
 .react-datepicker__day-name {
   color: var(--text-muted) !important;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
   width: 2rem !important;
 }
 .react-datepicker__day {
@@ -258,13 +263,13 @@ html.dark tbody tr:hover {
   border-radius: 8px !important;
 }
 .react-datepicker__day:hover {
-  background-color: var(--bg-raised) !important;
+  background-color: var(--accent-soft) !important;
 }
 .react-datepicker__day--selected,
 .react-datepicker__day--keyboard-selected {
   background-color: var(--accent) !important;
   color: #ffffff !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
 }
 .react-datepicker__day--disabled {
   opacity: 0.25 !important;
@@ -284,12 +289,12 @@ html.dark tbody tr:hover {
   color: var(--text-primary) !important;
 }
 .react-datepicker__time-list-item:hover {
-  background-color: var(--bg-raised) !important;
+  background-color: var(--accent-soft) !important;
 }
 .react-datepicker__time-list-item--selected {
   background-color: var(--accent) !important;
   color: #ffffff !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
 }
 .react-datepicker__time-list-item--disabled {
   display: none !important;

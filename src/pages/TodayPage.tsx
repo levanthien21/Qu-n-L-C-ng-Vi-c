@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useStore } from '../store/useStore';
 import { parseSheetData, SheetStats } from '../domain/sheetParser';
-import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Clock, CalendarDays } from 'lucide-react';
+import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Clock, CalendarDays, Users, Flame } from 'lucide-react';
 import { Badge, ProgressBar } from '../components/ui';
 import { CustomerFormModal } from '../components/CustomerFormModal';
 import { SOPGuide } from '../components/SOPGuide';
@@ -416,20 +416,35 @@ export default function TodayPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="card p-5">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">Tổng khách hàng</div>
-          <div className="mt-2 text-3xl font-medium tabular-nums text-[var(--text-primary)]">{total}</div>
-          <div className="mt-1 text-xs text-[var(--text-muted)]">Tất cả dự án đang quản lý</div>
+        <div className="card p-5 border-t-4 border-t-blue-500 flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">Tổng khách hàng</div>
+            <div className="mt-1.5 text-3xl font-bold tabular-nums text-[var(--text-primary)]">{total}</div>
+            <div className="mt-1 text-xs text-[var(--text-muted)]">Tất cả dự án đang quản lý</div>
+          </div>
+          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/25 shrink-0">
+            <Users size={22} strokeWidth={2} />
+          </div>
         </div>
-        <div className="card p-5">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">Đang triển khai</div>
-          <div className="mt-2 text-3xl font-medium tabular-nums text-[var(--accent)]">{inProgressCount}</div>
-          <div className="mt-1 text-xs text-[var(--text-muted)]">{overdueCount > 0 ? `${overdueCount} khách cần xử lý gấp` : 'Đúng tiến độ'}</div>
+        <div className="card p-5 border-t-4 border-t-orange-500 flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">Đang triển khai</div>
+            <div className="mt-1.5 text-3xl font-bold tabular-nums text-[#ea3c0c]">{inProgressCount}</div>
+            <div className="mt-1 text-xs text-[var(--text-muted)]">{overdueCount > 0 ? `${overdueCount} khách cần xử lý gấp` : 'Đúng tiến độ'}</div>
+          </div>
+          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-orange-500 to-red-500 text-white flex items-center justify-center shadow-md shadow-orange-500/30 shrink-0">
+            <Flame size={22} strokeWidth={2} />
+          </div>
         </div>
-        <div className="card p-5">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">Đã hoàn thành</div>
-          <div className="mt-2 text-3xl font-medium tabular-nums text-[#15803d]">{completedCount}</div>
-          <div className="mt-1 text-xs text-[var(--text-muted)]">Đã nghiệm thu (DV – Done)</div>
+        <div className="card p-5 border-t-4 border-t-emerald-500 flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">Đã hoàn thành</div>
+            <div className="mt-1.5 text-3xl font-bold tabular-nums text-[#059669]">{completedCount}</div>
+            <div className="mt-1 text-xs text-[var(--text-muted)]">Đã nghiệm thu (DV – Done)</div>
+          </div>
+          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/25 shrink-0">
+            <CheckCircle2 size={22} strokeWidth={2} />
+          </div>
         </div>
       </div>
 
