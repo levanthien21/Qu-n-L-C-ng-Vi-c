@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, Trash2, Undo2, BellRing, Pencil, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Clock, Trash2, Undo2, BellRing, Pencil, X, ChevronLeft, ChevronRight, CalendarDays, Plus } from 'lucide-react';
 import DatePicker, { registerLocale } from 'react-datepicker';
 import { vi } from 'date-fns/locale/vi';
 import { useStore } from '../store/useStore';
@@ -63,6 +63,13 @@ export default function SchedulePage() {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editDate, setEditDate] = useState<Date | null>(null);
   const [editNote, setEditNote] = useState('');
+  const [calMonth, setCalMonth] = useState(() => {
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), 1);
+  });
+  const [selectedCalDay, setSelectedCalDay] = useState<string>(() => todayLocalKey());
+  const [showSheetInCal, setShowSheetInCal] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (!selectableCustomers.some((c) => c.id === customerId)) {
@@ -97,6 +104,71 @@ export default function SchedulePage() {
   }, [allMeetings, nowMs, todayKey]);
 
   const list = stats[tab];
+
+  // Dữ liệu cho Bảng Lịch Tổng Quan theo tháng
+  const calMeetingsByDay = useMemo(() => {
+    const map = new Map<string, typeof allMeetings>();
+    for (const m of allMeetings) {
+      const isSheetOnly = m.autoFromSheet && !m.userEdited;
+      if (isSheetOnly && !showSheetInCal) continue;
+      const dayKey = String(m.date || '').slice(0, 10);
+      if (!dayKey) continue;
+      const arr = map.get(dayKey) || [];
+      arr.push(m);
+      map.set(dayKey, arr);
+    }
+    return map;
+  }, [allMeetings, showSheetInCal]);
+
+  const calendarCells = useMemo(() => {
+    const year = calMonth.getFullYear();
+    const month = calMonth.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0 .. Sun=6
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells: { key: string; day: number; inMonth: boolean }[] = [];
+
+    const prevMonthLast = new Date(year, month, 0).getDate();
+    for (let i = startOffset - 1; i >= 0; i--) {
+      const d = new Date(year, month - 1, prevMonthLast - i);
+      cells.push({
+        key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+        day: d.getDate(),
+        inMonth: false,
+      });
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      cells.push({
+        key: `${year}-${pad(month + 1)}-${pad(day)}`,
+        day,
+        inMonth: true,
+      });
+    }
+    const remainder = cells.length % 7 === 0 ? 0 : 7 - (cells.length % 7);
+    for (let i = 1; i <= remainder; i++) {
+      const d = new Date(year, month + 1, i);
+      cells.push({
+        key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+        day: d.getDate(),
+        inMonth: false,
+      });
+    }
+    return cells;
+  }, [calMonth]);
+
+  const selectedDayMeetings = calMeetingsByDay.get(selectedCalDay) || [];
+
+  const pickSlotFromCalendar = (dayKey: string, hour: number, minute = 0) => {
+    const [y, m, d] = dayKey.split('-').map(Number);
+    const chosen = new Date(y, m - 1, d, hour, minute, 0, 0);
+    if (chosen.getTime() < Date.now() - 60000) {
+      toast.error('Khung giờ này đã qua, vui lòng chọn giờ hoặc ngày khác');
+      return;
+    }
+    setDate(chosen);
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast.success(`Đã chọn khung ${pad(hour)}:${pad(minute)} ngày ${pad(d)}/${pad(m)} — bấm "Đặt lịch" để lưu`);
+  };
 
   const quickPick = (daysAhead: number, hour: number, minute = 0) => {
     const d = new Date();
@@ -268,7 +340,7 @@ export default function SchedulePage() {
       </div>
 
       {/* Quick Schedule Form */}
-      <form onSubmit={handleAdd} className="card relative z-20 p-5 space-y-4">
+      <form ref={formRef} onSubmit={handleAdd} className="card relative z-20 p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">Đặt lịch hẹn mới</h2>
@@ -369,6 +441,193 @@ export default function SchedulePage() {
           </div>
         </div>
       </form>
+
+      {/* Interactive Monthly Overview Calendar */}
+      <div className="card overflow-hidden">
+        <div className="bg-[#1f1a17] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <CalendarDays size={18} className="text-orange-400" />
+            <h2 className="text-sm font-bold">
+              Lịch tổng quan — Tháng {calMonth.getMonth() + 1} / {calMonth.getFullYear()}
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs text-stone-300 cursor-pointer mr-2 select-none">
+              <input
+                type="checkbox"
+                checked={showSheetInCal}
+                onChange={(e) => setShowSheetInCal(e.target.checked)}
+                className="accent-orange-500"
+              />
+              Hiện lịch từ Sheet
+            </label>
+            <button
+              type="button"
+              onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))}
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+              title="Tháng trước"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const n = new Date();
+                setCalMonth(new Date(n.getFullYear(), n.getMonth(), 1));
+                setSelectedCalDay(todayKey);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition-colors"
+            >
+              Hôm nay
+            </button>
+            <button
+              type="button"
+              onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))}
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+              title="Tháng sau"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
+
+        {/* Weekday header */}
+        <div className="grid grid-cols-7 bg-[var(--bg-raised)] border-b border-[var(--border-hairline)] text-center text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+          {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((w) => (
+            <div key={w} className="py-2">{w}</div>
+          ))}
+        </div>
+
+        {/* Month Grid */}
+        <div className="grid grid-cols-7 divide-x divide-y divide-[var(--border-hairline)] bg-white dark:bg-[#1b1a20]">
+          {calendarCells.map((cell) => {
+            const items = calMeetingsByDay.get(cell.key) || [];
+            const isToday = cell.key === todayKey;
+            const isSelected = cell.key === selectedCalDay;
+            const isPast = cell.key < todayKey;
+            return (
+              <button
+                key={cell.key}
+                type="button"
+                onClick={() => setSelectedCalDay(cell.key)}
+                className={`min-h-[84px] sm:min-h-[96px] p-1.5 text-left flex flex-col gap-1 transition-colors ${
+                  !cell.inMonth ? 'opacity-40 bg-stone-50/70 dark:bg-black/20' : ''
+                } ${
+                  isSelected
+                    ? 'bg-orange-50/90 dark:bg-orange-950/30 ring-2 ring-inset ring-[#f95316]'
+                    : 'hover:bg-orange-50/40 dark:hover:bg-white/5'
+                }`}
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                      isToday
+                        ? 'bg-[#f95316] text-white shadow-sm'
+                        : isPast
+                          ? 'text-[var(--text-muted)]'
+                          : 'text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {cell.day}
+                  </span>
+                  {items.length > 0 && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-[#c2410c] dark:bg-orange-500/20 dark:text-orange-300 tabular-nums">
+                      {items.length}
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-0.5 w-full overflow-hidden">
+                  {items.slice(0, 3).map((m) => {
+                    const hhmm = String(m.date || '').slice(11, 16);
+                    const isSheetOnly = m.autoFromSheet && !m.userEdited;
+                    return (
+                      <div
+                        key={`${m.customerId}-${m.id}`}
+                        className={`truncate rounded px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${
+                          m.done
+                            ? 'bg-emerald-100 text-emerald-800 line-through opacity-75'
+                            : isSheetOnly
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-[#ea580c] text-white'
+                        }`}
+                        title={`${hhmm} · ${m.customerName} (${m.note})`}
+                      >
+                        <span className="font-mono">{hhmm}</span> {m.customerName.replace(/^BBH\s*[-_]\s*/i, '')}
+                      </div>
+                    );
+                  })}
+                  {items.length > 3 && (
+                    <div className="text-[10px] font-bold text-[#c2410c] pl-1">+{items.length - 3} lịch khác</div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selected Day Detail & Quick Book Strip */}
+        <div className="p-4 bg-[var(--bg-card)] border-t border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <span>Ngày đang chọn: {selectedCalDay.split('-').reverse().join('/')}</span>
+              <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                ({selectedDayMeetings.length === 0 ? 'Đang trống lịch' : `${selectedDayMeetings.length} lịch hẹn`})
+              </span>
+            </div>
+            {selectedDayMeetings.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {selectedDayMeetings.map((m) => (
+                  <div
+                    key={`${m.customerId}-${m.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[var(--border-strong)] px-2.5 py-1 text-xs shadow-sm"
+                  >
+                    <span className="font-mono font-bold text-[#ea580c]">{String(m.date).slice(11, 16)}</span>
+                    <span className="font-semibold text-[var(--text-primary)]">{m.customerName}</span>
+                    <span className="text-[var(--text-muted)]">· {m.note}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">Chưa có lịch nào trong ngày này — bạn có thể chọn nhanh một khung giờ bên cạnh để hẹn khách.</p>
+            )}
+          </div>
+
+          {selectedCalDay >= todayKey && (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <span className="text-xs font-semibold text-[var(--text-secondary)] mr-1 flex items-center gap-1">
+                <Plus size={13} /> Hẹn nhanh:
+              </span>
+              {[
+                { h: 9, m: 0 },
+                { h: 10, m: 30 },
+                { h: 14, m: 0 },
+                { h: 15, m: 30 },
+                { h: 17, m: 0 },
+              ].map((slot) => {
+                const label = `${pad(slot.h)}:${pad(slot.m)}`;
+                const busy = selectedDayMeetings.some((x) => String(x.date).slice(11, 16) === label);
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => pickSlotFromCalendar(selectedCalDay, slot.h, slot.m)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all active:scale-[0.97] ${
+                      busy
+                        ? 'bg-red-100 text-red-700 border border-red-300'
+                        : 'bg-white hover:bg-[#f95316] hover:text-white text-[var(--text-primary)] border border-[var(--border-strong)] shadow-sm'
+                    }`}
+                    title={busy ? 'Khung giờ này đã có lịch' : `Chọn ${label} ngày ${selectedCalDay.split('-').reverse().join('/')}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Meetings List */}
       <div className="card p-5 space-y-3">
