@@ -68,7 +68,7 @@ export default function DutySchedulePage() {
 
   const [parsed, setParsed] = useState<ParsedDutyData | null>(() => {
     try {
-      const raw = sessionStorage.getItem('dvhl_duty_cache');
+      const raw = sessionStorage.getItem('dvhl_duty_cache_v2');
       return raw ? (JSON.parse(raw) as ParsedDutyData) : null;
     } catch {
       return null;
@@ -99,7 +99,7 @@ export default function DutySchedulePage() {
       const next = parseDutySheet(json.data);
       setParsed(next);
       try {
-        sessionStorage.setItem('dvhl_duty_cache', JSON.stringify(next));
+        sessionStorage.setItem('dvhl_duty_cache_v2', JSON.stringify(next));
       } catch {
         // ignore quota errors
       }
@@ -160,7 +160,10 @@ export default function DutySchedulePage() {
         .filter((d) => d.staff.some((s) => normalizeVN(s).includes(q)))
         .map((d) => ({ week: w.week, ...d })),
     );
-    const offs = parsed.dayOffs.filter((o) => o.staff.some((s) => normalizeVN(s).includes(q))).slice(-6);
+    const futureWeekNames = new Set(futureWeeks.map((w) => w.week));
+    const offs = parsed.dayOffs.filter(
+      (o) => futureWeekNames.has(o.week) && o.staff.some((s) => normalizeVN(s).includes(q)),
+    );
     const contact = parsed.contacts.find((c) => normalizeVN(c.name).includes(q));
     return { shifts, offs, contact };
   }, [parsed, selectedMember, currentWeekIdx]);
@@ -525,8 +528,8 @@ export default function DutySchedulePage() {
                     </div>
 
                     {dayOff && dayOff.staff.length > 0 && (
-                      <div className="pt-2 border-t border-[var(--border-hairline)] text-[11.5px] text-[#15803d]">
-                        Nghỉ: {dayOff.staff.join(', ')}
+                      <div className="pt-2 border-t border-[var(--border-hairline)] text-xs font-semibold text-[#15803d]">
+                        Nghỉ bù: {dayOff.staff.join(', ')}
                       </div>
                     )}
                   </div>

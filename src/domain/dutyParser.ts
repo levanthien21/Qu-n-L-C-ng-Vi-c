@@ -148,6 +148,8 @@ export function parseDutySheet(data: Record<string, any[][]> | undefined): Parse
         const week = String(r[0]).trim();
         for (let col = 1; col < headers.length; col++) {
           const weekday = headers[col] || '';
+          // Cột CN trong tab "Nghỉ cố định tuần" là nhân sự trực Chủ Nhật, KHÔNG phải người nghỉ bù
+          if (normalizeVN(weekday) === 'cn') continue;
           const parsed = parseCellDateAndStaff(String(r[col] || ''));
           if (parsed && parsed.staff.length) {
             result.dayOffs.push({

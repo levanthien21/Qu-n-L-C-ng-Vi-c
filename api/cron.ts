@@ -468,8 +468,14 @@ function buildDutyCronMsg(data: Record<string, any[][]>, todayDDMM: string, tmrD
   let todayOff: string[] = [];
   const offKey = keys.find((k) => norm(k).includes('nghi'));
   if (offKey && Array.isArray(data[offKey])) {
-    for (const r of data[offKey]) {
+    const offRows = data[offKey];
+    const ohIdx = offRows.findIndex((r: any) => norm(String(r?.[0] || '')) === 'tuan');
+    const offHeaders = ohIdx >= 0 ? offRows[ohIdx].map((h: any) => norm(String(h || ''))) : [];
+    for (let i = Math.max(0, ohIdx + 1); i < offRows.length; i++) {
+      const r = offRows[i];
       for (let col = 1; col < (r?.length || 0); col++) {
+        // Bỏ qua cột CN vì đó là nhân sự trực Chủ Nhật, không phải nghỉ bù
+        if (offHeaders[col] === 'cn' || col === 1) continue;
         const p = parseCell(String(r[col] || ''));
         if (p && p.dk === todayDDMM) todayOff = p.staff;
       }

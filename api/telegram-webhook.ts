@@ -95,6 +95,7 @@ function parseDuty(data: Record<string, any[][]>) {
         if (!r || !r[0]) continue;
         const week = String(r[0]).trim();
         for (let col = 1; col < headers.length; col++) {
+          if (normalizeVN(headers[col] || '') === 'cn') continue;
           const parsed = parseCell(String(r[col] || ''));
           if (parsed && parsed.staff.length) {
             dayOffs.push({ week, weekday: headers[col] || '', dateKey: parsed.dateKey, staff: parsed.staff });
