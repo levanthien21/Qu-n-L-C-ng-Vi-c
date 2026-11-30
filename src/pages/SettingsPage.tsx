@@ -194,32 +194,137 @@ export default function SettingsPage() {
           <div className="flex flex-wrap gap-4 pt-2">
             <label className="flex items-center gap-2 cursor-pointer">
                <input type="checkbox" checked={!!settings.telegramNotifyProgress} onChange={(e) => update({ telegramNotifyProgress: e.target.checked })} />
-               <span className="text-sm">Báo cáo khi Tick tiến độ SOP</span>
+               <span className="text-sm font-medium">Báo cáo khi Tick tiến độ SOP</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
                <input type="checkbox" checked={!!settings.telegramNotifyMeetings} onChange={(e) => update({ telegramNotifyMeetings: e.target.checked })} />
-               <span className="text-sm">Nhắc Lịch Meeting (30p / 10p / đúng giờ)</span>
+               <span className="text-sm font-medium">Nhắc Lịch Meeting trước giờ họp</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
                <input type="checkbox" checked={settings.telegramNotifyReports !== false} onChange={(e) => update({ telegramNotifyReports: e.target.checked })} />
-               <span className="text-sm">Tự động nhắc Báo cáo (9h · 17h30 · Thứ 7 · Cuối tháng)</span>
+               <span className="text-sm font-medium">Tự động gửi Báo cáo & Giám sát tiến độ</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
                <input type="checkbox" checked={settings.telegramNotifyCare !== false} onChange={(e) => update({ telegramNotifyCare: e.target.checked })} />
-               <span className="text-sm">Tự động nhắc Chăm sóc KH (Đầu tháng & Giữa tháng)</span>
+               <span className="text-sm font-medium">Tự động nhắc Chăm sóc KH</span>
             </label>
           </div>
 
-          <div className="pt-2">
+          {/* Thiết lập khung giờ thông báo Telegram */}
+          <div className="rounded-xl bg-[var(--bg-raised)]/80 border border-[var(--border-hairline)] p-4 space-y-3.5">
+            <div>
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">Khung giờ gửi thông báo tự động (Giờ Việt Nam UTC+7)</h3>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">Hệ thống tự lưu ngay khi bạn chọn giờ mới và áp dụng trực tiếp cho Agent 24/7.</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Báo cáo giám sát sáng</label>
+                <input
+                  type="time"
+                  className="input font-mono"
+                  value={settings.tgMorningReportTime || '09:00'}
+                  onChange={(e) => update({ tgMorningReportTime: e.target.value || '09:00' })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Báo cáo cuối ngày</label>
+                <input
+                  type="time"
+                  className="input font-mono"
+                  value={settings.tgEveningReportTime || '17:30'}
+                  onChange={(e) => update({ tgEveningReportTime: e.target.value || '17:30' })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Báo cáo Thứ 7 & cuối tháng</label>
+                <input
+                  type="time"
+                  className="input font-mono"
+                  value={settings.tgWeeklyReportTime || '17:00'}
+                  onChange={(e) => update({ tgWeeklyReportTime: e.target.value || '17:00' })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nhắc chăm sóc KH (Đầu/giữa tháng)</label>
+                <input
+                  type="time"
+                  className="input font-mono"
+                  value={settings.tgCareReminderTime || '09:00'}
+                  onChange={(e) => update({ tgCareReminderTime: e.target.value || '09:00' })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Lịch trực team buổi sáng</label>
+                <input
+                  type="time"
+                  className="input font-mono"
+                  value={settings.tgDutyMorningTime || '08:00'}
+                  onChange={(e) => update({ tgDutyMorningTime: e.target.value || '08:00' })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nhắc ca trực tối</label>
+                <input
+                  type="time"
+                  className="input font-mono"
+                  value={settings.tgDutyEveningTime || '18:00'}
+                  onChange={(e) => update({ tgDutyEveningTime: e.target.value || '18:00' })}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-hairline)]">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nhắc trước giờ họp lần 1 (phút)</label>
+                <input
+                  type="number"
+                  min={5}
+                  max={180}
+                  className="input font-mono"
+                  value={settings.tgMeetingRemindFirst ?? 30}
+                  onChange={(e) => update({ tgMeetingRemindFirst: Math.max(5, Number(e.target.value) || 30) })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Nhắc trước giờ họp lần 2 (phút)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  className="input font-mono"
+                  value={settings.tgMeetingRemindSecond ?? 10}
+                  onChange={(e) => update({ tgMeetingRemindSecond: Math.max(1, Number(e.target.value) || 10) })}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-2">
             <button 
               onClick={() => {
                 if(!settings.telegramToken || !settings.telegramChatId) return alert('Vui lòng nhập Token và Chat ID');
-                sendTelegramMessage(settings.telegramToken, settings.telegramChatId, '🤖 <b>Kết nối thành công!</b>\nBot Hệ thống Quản lý DVHL AI đã sẵn sàng gửi thông báo cho bạn.');
+                sendTelegramMessage(settings.telegramToken, settings.telegramChatId, '🤖 <b>Kết nối thành công!</b>\nBot Hệ thống Quản lý DVHL AI đã sẵn sàng gửi thông báo theo khung giờ bạn đã cài đặt.');
                 alert('Đã gửi tin nhắn test. Vui lòng kiểm tra Telegram!');
               }}
-              className="btn-secondary text-sm bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/20 dark:border-blue-800"
+              className="btn-secondary text-sm"
             >
               Gửi tin nhắn Test
+            </button>
+            <button
+              onClick={async () => {
+                if(!settings.telegramToken || !settings.telegramChatId) return alert('Vui lòng nhập Token và Chat ID trước!');
+                try {
+                  const res = await fetch('/api/cron?briefing=1');
+                  if (res.ok) alert('✅ Đã kích hoạt Agent gửi bản Báo cáo giám sát tiến độ sang Telegram!');
+                  else alert('❌ Không thể gọi /api/cron (' + res.status + ')');
+                } catch {
+                  alert('❌ Lỗi kết nối tới máy chủ Cron!');
+                }
+              }}
+              className="btn-primary text-sm"
+            >
+              Gửi thử Báo cáo tiến độ ngay
             </button>
           </div>
         </div>

@@ -102,8 +102,10 @@ export default function Layout() {
 
     const meetingReminderLoop = () => {
       const { settings, customers, updateCustomer } = useStore.getState();
-      if (!settings.telegramToken || !settings.telegramChatId) return;
+      if (!settings.telegramToken || !settings.telegramChatId || settings.telegramNotifyMeetings === false) return;
       const now = new Date().getTime();
+      const firstMins = settings.tgMeetingRemindFirst ?? 30;
+      const secondMins = settings.tgMeetingRemindSecond ?? 10;
 
       for (const c of customers) {
         let updated = false;
@@ -111,20 +113,20 @@ export default function Layout() {
           if (m.done) return m;
           const mTime = new Date(m.date + '+07:00').getTime();
           const diffMins = (mTime - now) / 60000;
-          if (diffMins > 0 && diffMins <= 30 && !m.notified) {
+          if (diffMins > 0 && diffMins <= firstMins && !m.notified) {
             sendTelegramMessage(
               settings.telegramToken!,
               settings.telegramChatId!,
-              `⏰ [NHẮC LỊCH 30 PHÚT] Sắp tới lịch hẹn với khách hàng <b>${c.name}</b>\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}\n- Ghi chú: ${m.note || 'Không có'}`,
+              `⏰ [NHẮC LỊCH ${firstMins} PHÚT] Sắp tới lịch hẹn với khách hàng <b>${c.name}</b>\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}\n- Ghi chú: ${m.note || 'Không có'}`,
             );
             updated = true;
             return { ...m, notified: true };
           }
-          if (diffMins > 0 && diffMins <= 10 && !m.notified10) {
+          if (diffMins > 0 && diffMins <= secondMins && !m.notified10) {
             sendTelegramMessage(
               settings.telegramToken!,
               settings.telegramChatId!,
-              `🔥 [NHẮC LỊCH 10 PHÚT] Khách hàng <b>${c.name}</b> đã sắp đến giờ họp\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}`,
+              `🔥 [NHẮC LỊCH ${secondMins} PHÚT] Khách hàng <b>${c.name}</b> đã sắp đến giờ họp\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}`,
             );
             updated = true;
             return { ...m, notified10: true };

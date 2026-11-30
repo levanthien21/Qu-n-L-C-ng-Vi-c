@@ -231,6 +231,14 @@ export interface Settings {
   dutyTelegramChatId?: string;
   dutyAutoNotify?: boolean;
   lastDutyMorningNotify?: string;
+  tgMorningReportTime?: string;
+  tgEveningReportTime?: string;
+  tgWeeklyReportTime?: string;
+  tgCareReminderTime?: string;
+  tgDutyMorningTime?: string;
+  tgDutyEveningTime?: string;
+  tgMeetingRemindFirst?: number;
+  tgMeetingRemindSecond?: number;
   lastDutyEveningNotify?: string;
 }
 
@@ -254,6 +262,14 @@ export const DEFAULT_SETTINGS: Settings = {
   dutyTelegramToken: '',
   dutyTelegramChatId: '',
   dutyAutoNotify: true,
+  tgMorningReportTime: '09:00',
+  tgEveningReportTime: '17:30',
+  tgWeeklyReportTime: '17:00',
+  tgCareReminderTime: '09:00',
+  tgDutyMorningTime: '08:00',
+  tgDutyEveningTime: '18:00',
+  tgMeetingRemindFirst: 30,
+  tgMeetingRemindSecond: 10,
   geminiApiKey: '',
   geminiModel: 'gemini-3.8-flash',
   dailyPlans: {},

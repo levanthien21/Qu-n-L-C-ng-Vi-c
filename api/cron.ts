@@ -60,12 +60,16 @@ export default async function handler(req: any, res: any) {
 
       let hasUpdates = false;
 
-      // --- 0. DAILY TEAM DUTY SCHEDULE NOTIFICATION (08:00 AM & 18:00 PM VN) ---
+      // --- 0. DAILY TEAM DUTY SCHEDULE NOTIFICATION (customizable HH:mm VN) ---
       const dutyToken = settings.dutyTelegramToken || token;
       const dutyChatId = settings.dutyTelegramChatId;
       if (dutyToken && dutyChatId && settings.dutyAutoNotify !== false) {
-        const shouldMorning = vnHour === 8 && vnMin < 30 && settings.lastDutyMorningNotify !== currentDateStr;
-        const shouldEvening = vnHour === 18 && vnMin < 25 && settings.lastDutyEveningNotify !== currentDateStr;
+        const shouldMorning =
+          isWithinWindow(vnHour, vnMin, settings.tgDutyMorningTime || '08:00', 25) &&
+          settings.lastDutyMorningNotify !== currentDateStr;
+        const shouldEvening =
+          isWithinWindow(vnHour, vnMin, settings.tgDutyEveningTime || '18:00', 25) &&
+          settings.lastDutyEveningNotify !== currentDateStr;
         if (shouldMorning || shouldEvening) {
           const dutyUrl =
             settings.dutySheetUrl ||
@@ -196,8 +200,8 @@ export default async function handler(req: any, res: any) {
             .map((m: any) => `${String(m.date).slice(11, 16)} · ${c.name} (${m.note})`),
         );
 
-        // 08:30-09:25 Morning Agent Digest (full progress + meetings + risk alerts + AI summary)
-        if (forceBriefing || (vnHour === 8 && vnMin >= 30 && settings.lastMorningReport !== currentDateStr) || (vnHour === 9 && vnMin < 25 && settings.lastMorningReport !== currentDateStr)) {
+        // Morning Agent Digest (customizable HH:mm VN, default 09:00)
+        if (forceBriefing || (isWithinWindow(vnHour, vnMin, settings.tgMorningReportTime || '09:00', 25) && settings.lastMorningReport !== currentDateStr)) {
           const progressLines = activeCustomers.map((c: any, idx: number) => {
             const stage = getCustomerStage(c);
             const sopDone = Math.min(Object.values(c.sopChecklist || {}).filter(Boolean).length, 48);
@@ -231,12 +235,12 @@ export default async function handler(req: any, res: any) {
           }
         }
 
-        // 17:30 Evening Report
-        if (((vnHour === 17 && vnMin >= 30) || (vnHour === 18 && vnMin < 15)) && settings.lastEveningReport !== currentDateStr) {
+        // Evening Report (customizable HH:mm VN, default 17:30)
+        if (isWithinWindow(vnHour, vnMin, settings.tgEveningReportTime || '17:30', 25) && settings.lastEveningReport !== currentDateStr) {
           const donePlans = todayPlans.filter((p: any) => p.done);
           const pendingPlans = todayPlans.filter((p: any) => !p.done);
           const msg =
-            `🌆 <b>NHẮC BÁO CÁO CUỐI NGÀY 17:30 (${vnDay}/${vnMonth})</b>\n\n` +
+            `🌆 <b>NHẮC BÁO CÁO CUỐI NGÀY ${settings.tgEveningReportTime || '17:30'} (${vnDay}/${vnMonth})</b>\n\n` +
             `✅ <b>Công việc hoàn thành:</b> ${donePlans.length}/${todayPlans.length}\n` +
             (donePlans.length ? donePlans.map((p: any) => `• ${p.text}`).join('\n') + '\n' : '') +
             (pendingPlans.length ? `\n⏳ <b>Chưa xong:</b>\n` + pendingPlans.map((p: any) => `• ${p.text}`).join('\n') + '\n' : '') +
@@ -247,8 +251,8 @@ export default async function handler(req: any, res: any) {
           hasUpdates = true;
         }
 
-        // Saturday Weekly Report (17:00)
-        if (vnDayOfWeek === 6 && vnHour === 17 && vnMin < 30 && settings.lastWeeklyReport !== currentDateStr) {
+        // Saturday Weekly Report (customizable HH:mm VN, default 17:00)
+        if (vnDayOfWeek === 6 && isWithinWindow(vnHour, vnMin, settings.tgWeeklyReportTime || '17:00', 25) && settings.lastWeeklyReport !== currentDateStr) {
           const msg =
             `📅 <b>NHẮC BÁO CÁO TUẦN (THỨ 7 - ${vnDay}/${vnMonth})</b>\n\n` +
             `• Đang triển khai: <b>${activeCustomers.length}</b> khách\n` +
@@ -259,8 +263,8 @@ export default async function handler(req: any, res: any) {
           hasUpdates = true;
         }
 
-        // End of Month Report (17:00 on last day of month)
-        if (isLastDayOfMonth && vnHour === 17 && vnMin < 30 && settings.lastMonthlyReport !== currentDateStr) {
+        // End of Month Report (customizable HH:mm VN, default 17:00)
+        if (isLastDayOfMonth && isWithinWindow(vnHour, vnMin, settings.tgWeeklyReportTime || '17:00', 25) && settings.lastMonthlyReport !== currentDateStr) {
           const msg =
             `📊 <b>NHẮC BÁO CÁO CUỐI THÁNG (${currentMonthStr})</b>\n\n` +
             `Hôm nay là ngày cuối tháng! Tổng số khách đang quản lý: <b>${customers.length}</b> (${activeCustomers.length} đang chạy, ${doneCustomers.length} đã hoàn thành).\n` +
@@ -272,7 +276,7 @@ export default async function handler(req: any, res: any) {
       }
 
       // --- 3. PERIODIC CUSTOMER CARE REMINDERS (EARLY & MID MONTH) ---
-      if (settings.telegramNotifyCare !== false && vnHour === 9 && vnMin < 30 && settings.lastCareReminder !== currentDateStr) {
+      if (settings.telegramNotifyCare !== false && isWithinWindow(vnHour, vnMin, settings.tgCareReminderTime || '09:00', 25) && settings.lastCareReminder !== currentDateStr) {
         if (vnDay === 1 || vnDay === 3) {
           // Early month: active + done
           const pending = customers.filter((c: any) => !c.careCycles?.[currentMonthStr]?.early?.done);
@@ -307,8 +311,10 @@ export default async function handler(req: any, res: any) {
         }
       }
 
-      // --- 4. MEETING REMINDERS (EVERY MINUTE) ---
-      for (const c of customers) {
+      // --- 4. MEETING REMINDERS (CUSTOMIZABLE ADVANCE MINUTES) ---
+      const firstRemindMins = Number(settings.tgMeetingRemindFirst) || 30;
+      const secondRemindMins = Number(settings.tgMeetingRemindSecond) || 10;
+      if (settings.telegramNotifyMeetings !== false) for (const c of customers) {
         if (!c.meetingNotes) continue;
         const newNotes = [];
         for (const m of c.meetingNotes) {
@@ -321,11 +327,11 @@ export default async function handler(req: any, res: any) {
           let shouldUpdate = false;
           const timeStr = new Date(m.date + '+07:00').toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-          if (diffMins > 0 && diffMins <= 30 && !m.notified) {
+          if (diffMins > 0 && diffMins <= firstRemindMins && !m.notified) {
             await sendTelegram(
               token,
               chatId,
-              `⏰ [NHẮC LỊCH 30 PHÚT] Sắp tới lịch hẹn với khách hàng <b>${c.name}</b>\n- Thời gian: ${timeStr}\n- Ghi chú: ${m.note || 'Không có'}`,
+              `⏰ [NHẮC LỊCH ${firstRemindMins} PHÚT] Sắp tới lịch hẹn với khách hàng <b>${c.name}</b>\n- Thời gian: ${timeStr}\n- Ghi chú: ${m.note || 'Không có'}`,
             );
             m.notified = true;
             shouldUpdate = true;
@@ -341,11 +347,11 @@ export default async function handler(req: any, res: any) {
             shouldUpdate = true;
           }
 
-          if (diffMins > 0 && diffMins <= 10 && !m.notified10) {
+          if (diffMins > 0 && diffMins <= secondRemindMins && !m.notified10) {
             await sendTelegram(
               token,
               chatId,
-              `🔥 [NHẮC LỊCH 10 PHÚT] Khách hàng <b>${c.name}</b> đã sắp đến giờ họp!\n- Thời gian: ${timeStr}`,
+              `🔥 [NHẮC LỊCH ${secondRemindMins} PHÚT] Khách hàng <b>${c.name}</b> đã sắp đến giờ họp!\n- Thời gian: ${timeStr}`,
             );
             m.notified10 = true;
             shouldUpdate = true;
@@ -560,4 +566,12 @@ function calcCustomerRemainingDays(c: any, todayStr: string): number | null {
   const endMs = new Date(startStr + 'T00:00:00Z').getTime() + durationDays * 86400000;
   const todayMs = new Date(todayStr + 'T00:00:00Z').getTime();
   return Math.round((endMs - todayMs) / 86400000);
+}
+
+function isWithinWindow(vnHour: number, vnMin: number, targetHHMM: string, windowMins = 25): boolean {
+  const m = String(targetHHMM || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return false;
+  const targetTotal = Number(m[1]) * 60 + Number(m[2]);
+  const nowTotal = vnHour * 60 + vnMin;
+  return nowTotal >= targetTotal && nowTotal < targetTotal + windowMins;
 }
