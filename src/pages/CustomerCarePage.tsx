@@ -7,6 +7,7 @@ import {
   SendHorizontal,
   Calendar,
   MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { currentMonthKey, getBadgeTone, getCustomerSummary } from '../domain/customerHelpers';
@@ -18,15 +19,59 @@ import type { Customer } from '../domain/types';
 
 type CarePhase = 'early' | 'mid';
 
+function toTitleCaseVN(str: string): string {
+  return str
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+/** Trích xuất cách xưng hô tự nhiên từ tên khách dạng "BBH - CHỊ VÂN - AI BASE - 39259725" */
+function extractCustomerCallName(rawName: string): { callName: string; pronoun: string } {
+  const parts = rawName
+    .split(/[-_|]/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .filter(
+      (p) =>
+        !/^(bbh|bhh|ai bot ban hang|botbanhang|ai\s*base|al\s*base|ai\s*cơ bản|ai\s*pro|chatbot|gói\s*dvhl|\d{5,}|[\d.,]+k?)$/i.test(
+          p,
+        ),
+    );
+  const picked = parts[0] || rawName.trim();
+  const lower = picked.toLowerCase();
+
+  if (lower.startsWith('chị ') || lower.startsWith('chi ')) {
+    const name = toTitleCaseVN(picked.slice(3).trim());
+    return { callName: `chị ${name}`, pronoun: 'chị' };
+  }
+  if (lower.startsWith('anh ')) {
+    const name = toTitleCaseVN(picked.slice(3).trim());
+    return { callName: `anh ${name}`, pronoun: 'anh' };
+  }
+  return { callName: `anh/chị bên ${toTitleCaseVN(picked)}`, pronoun: 'anh/chị' };
+}
+
+function getTimeOfDayGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 11) return 'buổi sáng';
+  if (h < 13) return 'buổi trưa';
+  if (h < 18) return 'buổi chiều';
+  return 'buổi tối';
+}
+
 function defaultCareTemplate(customerName: string, isDone: boolean, phase: CarePhase): string {
-  const shortName = customerName.split('-')[0].trim();
+  const { callName, pronoun } = extractCustomerCallName(customerName);
+  const session = getTimeOfDayGreeting();
   if (phase === 'mid') {
-    return `Dạ em chào ${shortName} ạ. Giữa tháng rồi, em nhắn hỏi thăm tình hình hệ thống AI bên mình thời gian qua chạy có ổn định và ra đơn tốt không ạ? Nếu cần bên em tối ưu thêm kịch bản hoặc cập nhật kiến thức mới thì cứ nhắn em hỗ trợ ngay nhé.`;
+    return `Em Thiện chào ${callName} ${session} ạ 😊\nLâu rồi chưa hỏi thăm, dạo này bot bên mình trả lời khách có ổn không ${pronoun}? Có câu nào khách hỏi mà bot trả lời chưa mượt hoặc cần bổ sung thêm sản phẩm mới thì ${pronoun} cứ nhắn em chỉnh lại liền nha.`;
   }
   if (isDone) {
-    return `Dạ em chào ${shortName}, chúc bên mình một tháng mới thật nhiều đơn hàng ạ. Đầu tháng em ghé hỏi thăm xem AI đang hoạt động có mượt không, tháng này shop mình có chương trình khuyến mãi hay sản phẩm mới nào cần cập nhật vào AI thì gửi em hỗ trợ luôn nhé.`;
+    return `Em Thiện chào ${callName}, sang tháng mới chúc ${pronoun} buôn may bán đắt ạ 😊\nĐầu tháng em ghé hỏi thăm chút — dạo này bot bên mình chạy ổn chứ ${pronoun}? Tháng này bên mình có chương trình ưu đãi hay mẫu mới nào cần cập nhật thì gửi em hỗ trợ luôn nhé.`;
   }
-  return `Dạ em chào ${shortName}, chúc bên mình tháng mới nhiều thuận lợi ạ. Đầu tháng em kiểm tra lại tiến độ triển khai hệ thống AI nhà mình — hiện tại mình có cần em hỗ trợ thêm phần nào để đẩy nhanh tiến độ lên vận hành sớm không ạ?`;
+  return `Em Thiện chào ${callName} ${session} ạ 😊\nĐầu tháng em ghé hỏi thăm tiến độ bên mình chút — hiện tại phần chuẩn bị thông tin có chỗ nào vướng hay cần em phụ làm cùng để mình sớm cho bot lên chạy không ${pronoun}?`;
 }
 
 export default function CustomerCarePage() {
@@ -37,7 +82,7 @@ export default function CustomerCarePage() {
   const now = new Date();
   const [monthKey, setMonthKey] = useState(currentMonthKey(now));
   const [phase, setPhase] = useState<CarePhase>(now.getDate() >= 14 ? 'mid' : 'early');
-  const [draftMsg, setDraftMsg] = useState<{ customerName: string; text: string } | null>(null);
+  const [draftMsg, setDraftMsg] = useState<{ customer: Customer; isDone: boolean; customerName: string; text: string } | null>(null);
   const [loadingAI, setLoadingAI] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -93,9 +138,11 @@ export default function CustomerCarePage() {
     });
   };
 
-  const handleDraftMessage = async (customer: Customer, isDone: boolean) => {
+  const handleDraftMessage = async (customer: Customer, isDone: boolean, variation = false) => {
     if (!settings.geminiApiKey) {
       setDraftMsg({
+        customer,
+        isDone,
         customerName: customer.name,
         text: defaultCareTemplate(customer.name, isDone, phase),
       });
@@ -104,21 +151,56 @@ export default function CustomerCarePage() {
 
     setLoadingAI(customer.id);
     try {
-      const prompt = `Viết 1 tin nhắn Zalo ngắn gọn (3-4 câu), tự nhiên, thân thiện và chuyên nghiệp để chăm sóc khách hàng "${customer.name}".
-Bối cảnh:
-- Đợt chăm sóc: ${phase === 'early' ? 'Đầu tháng (chúc tháng mới và kiểm tra tình hình)' : 'Giữa tháng (nhắn hỏi thăm khách cũ đã hoàn thành triển khai AI)'}.
-- Trạng thái khách: ${isDone ? 'Đã hoàn thành triển khai AI (DV – Done)' : 'Đang trong quá trình triển khai AI'}.
-- Ghi chú thêm: ${customer.notes || 'Không có'}.
-Chỉ trả về nội dung tin nhắn sạch (không Markdown) để copy gửi ngay.`;
+      const summary = getCustomerSummary(customer);
+      const { callName, pronoun } = extractCustomerCallName(customer.name);
+      const session = getTimeOfDayGreeting();
+      const stageHint = isDone
+        ? 'Đã hoàn thành triển khai, bot đang chạy thực tế trên page.'
+        : `Đang triển khai ở giai đoạn "${summary.status}", tiến độ SOP ${summary.sopPct}% (${summary.sopDone}/48).`;
+
+      const systemInstruction = `Bạn là Thiện — nhân viên Support triển khai AI cực kỳ nhiệt tình, chân thành và gần gũi. Bạn đang nhắn tin trực tiếp trên Zalo cho khách hàng quen.
+
+PHONG CÁCH NHẮN ZALO BẮT BUỘC:
+- Viết như người thật đang gõ Zalo cho khách quen: ấm áp, tự nhiên, lịch sự nhưng KHÔNG khuôn mẫu hay sáo rỗng.
+- Độ dài gọn gàng: chỉ 2–3 câu, tách thành 2 đoạn ngắn cho dễ đọc trên điện thoại.
+- Xưng "em" hoặc "em Thiện", gọi đúng "${callName}" (và dùng đại từ "${pronoun}" ở các câu sau).
+- Có thể dùng tối đa 1 emoji nhẹ nhàng (như 😊) hoặc không dùng cũng được.
+- TUYỆT ĐỐI TRÁNH các câu văn mẫu sáo rỗng, cứng nhắc như: "hệ thống AI bên mình", "tối ưu kịch bản", "đẩy nhanh tiến độ vận hành", "chúc quý khách hàng", "trân trọng", "kính chào", "chúc bên mình một tháng mới thật nhiều đơn hàng".
+- TUYỆT ĐỐI KHÔNG nhắc tên mã hợp đồng/CRM (như BBH, AI BASE, DV-Done, số ID) và KHÔNG dùng bất kỳ ký tự Markdown nào (**, *, #).
+
+VÍ DỤ MẪU ĐÚNG GIỌNG ĐIỆU TỰ NHIÊN:
+Ví dụ 1 (Khách cũ - giữa tháng):
+Em Thiện chào chị Vân buổi chiều ạ 😊
+Dạo này bé bot bên mình trả lời khách có ổn không chị? Nếu có câu nào khách hỏi mà bot trả lời chưa mượt hoặc shop mình mới có thêm sản phẩm cần cập nhật thì chị nhắn em chỉnh lại liền nha.
+
+Ví dụ 2 (Khách cũ - đầu tháng):
+Em chào anh Tính, chúc anh tháng mới thật nhiều niềm vui và đắt khách ạ 😊
+Đầu tháng em ghé hỏi thăm chút, dạo này bot bên mình chạy êm chứ anh? Tháng này bên mình có ưu đãi hay đổi bảng giá gì cần cập nhật vào bot thì cứ gửi em hỗ trợ luôn nhé.
+
+Ví dụ 3 (Khách đang triển khai):
+Em Thiện chào anh Trọng buổi sáng ạ
+Đầu tháng em ghé hỏi thăm chút — phần thông tin bên mình chuẩn bị tới đâu rồi anh, có chỗ nào cần em phụ xử lý cùng để mình sớm test bot không ạ?`;
+
+      const prompt = `Hãy viết 1 tin nhắn Zalo chăm sóc cho ${callName}.
+- Thời điểm nhắn: ${session}.
+- Đợt chăm sóc: ${phase === 'early' ? 'Đầu tháng (hỏi thăm mở đầu tháng mới)' : 'Giữa tháng (hỏi thăm tình hình dùng bot của khách cũ)'}.
+- Tình trạng thực tế: ${stageHint}
+- Ngành hàng: ${customer.industry || 'Chưa ghi rõ'}.
+- Ghi chú riêng: ${customer.notes || 'Không có'}.
+${variation ? '- Lưu ý: Hãy viết theo một cách diễn đạt mới mẻ, khác câu chữ so với cách thông thường nhưng vẫn thật tự nhiên và chân thành.' : ''}
+Chỉ trả về duy nhất nội dung tin nhắn để copy dán Zalo ngay.`;
 
       const text = await callGemini({
         apiKey: settings.geminiApiKey,
         model: settings.geminiModel || 'gemini-3.8-flash',
+        systemInstruction,
         messages: [{ role: 'user', text: prompt }],
       });
-      setDraftMsg({ customerName: customer.name, text });
+      setDraftMsg({ customer, isDone, customerName: customer.name, text });
     } catch {
       setDraftMsg({
+        customer,
+        isDone,
         customerName: customer.name,
         text: defaultCareTemplate(customer.name, isDone, phase),
       });
@@ -221,11 +303,20 @@ Chỉ trả về nội dung tin nhắn sạch (không Markdown) để copy gửi
             <div className="text-sm font-semibold text-[var(--text-primary)]">
               Mẫu tin nhắn cho {draftMsg.customerName}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                disabled={loadingAI === draftMsg.customer.id}
+                onClick={() => handleDraftMessage(draftMsg.customer, draftMsg.isDone, true)}
+                className="btn-secondary btn-sm"
+              >
+                <RefreshCw size={14} strokeWidth={1.5} className={loadingAI === draftMsg.customer.id ? 'animate-spin' : ''} />
+                Viết lại khác
+              </button>
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(draftMsg.text);
                   setCopied(true);
+                  toast.success('Đã copy tin nhắn dán Zalo');
                   setTimeout(() => setCopied(false), 1800);
                 }}
                 className="btn-primary btn-sm"
