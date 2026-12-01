@@ -12,6 +12,7 @@ import {
 import { useStore } from '../store/useStore';
 import { ASSISTANT_SYSTEM_PROMPT, buildWorkspaceContext, callGemini, type GeminiMessage } from '../utils/gemini';
 import { currentMonthKey, getCustomerSummary, todayLocalKey } from '../domain/customerHelpers';
+import { DEFAULT_DUTY_SHEET_URL, parseDutySheet, type ParsedDutyData } from '../domain/dutyParser';
 import { sendTelegramMessage } from '../utils/telegram';
 import { toast } from '../components/Toast';
 
@@ -26,6 +27,7 @@ const QUICK_PROMPTS = [
   { label: 'Khách nguy cơ trễ hạn', prompt: 'Rà soát toàn bộ khách đang triển khai: khách nào sắp hết hạn, đang chậm tiến độ SOP hoặc chưa có lịch họp tiếp theo?' },
   { label: 'Tóm tắt lịch họp', prompt: 'Tổng hợp tất cả lịch họp hôm nay và những ngày sắp tới, kèm gợi ý nội dung cần chuẩn bị cho từng buổi.' },
   { label: 'Chăm sóc khách đợt này', prompt: 'Kiểm tra lịch chăm sóc khách hàng tháng này (đợt đầu tháng và giữa tháng). Tôi còn sót những khách nào chưa nhắn hỏi thăm?' },
+  { label: 'Lịch trực team tuần này', prompt: 'Cho tôi xem lịch trực và lịch nghỉ bù của team trong tuần này, kèm hôm nay ai trực và SĐT liên hệ.' },
   { label: 'Nháp báo cáo cuối ngày', prompt: 'Hãy soạn giúp tôi bản nháp báo cáo tiến độ công việc cuối ngày 17h30 ngắn gọn, chuyên nghiệp để gửi nhóm.' },
 ];
 
@@ -121,7 +123,43 @@ export default function AIAssistantPage() {
   const [error, setError] = useState('');
   const [keyDraft, setKeyDraft] = useState(settings.geminiApiKey || '');
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [dutyData, setDutyData] = useState<ParsedDutyData | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('dvhl_duty_cache_v2');
+      return raw ? (JSON.parse(raw) as ParsedDutyData) : null;
+    } catch {
+      return null;
+    }
+  });
   const endRef = useRef<HTMLDivElement>(null);
+
+  const loadDutyData = async (): Promise<ParsedDutyData | null> => {
+    const sheetUrl = settings.dutySheetUrl || DEFAULT_DUTY_SHEET_URL;
+    const gasUrl = settings.googleScriptUrl || '';
+    const m = sheetUrl.match(/\/d\/([a-zA-Z0-9-_]+)/);
+    if (!m || !gasUrl) return dutyData;
+    try {
+      const res = await fetch(`${gasUrl}?id=${m[1]}`);
+      const json = await res.json();
+      if (json.success && json.data) {
+        const parsed = parseDutySheet(json.data);
+        setDutyData(parsed);
+        try {
+          sessionStorage.setItem('dvhl_duty_cache_v2', JSON.stringify(parsed));
+        } catch {
+          // ignore
+        }
+        return parsed;
+      }
+    } catch {
+      // keep existing cache if network fails
+    }
+    return dutyData;
+  };
+
+  useEffect(() => {
+    void loadDutyData();
+  }, [settings.dutySheetUrl, settings.googleScriptUrl]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -173,7 +211,8 @@ export default function AIAssistantPage() {
     setLoading(true);
 
     try {
-      const ctx = buildWorkspaceContext(customers, settings);
+      const activeDuty = dutyData || (await loadDutyData());
+      const ctx = buildWorkspaceContext(customers, settings, activeDuty);
       const systemInstruction = `${ASSISTANT_SYSTEM_PROMPT}\n\nDỮ LIỆU THỜI GIAN THỰC CỦA KHÔNG GIAN LÀM VIỆC:\n${ctx}`;
       const apiMessages: GeminiMessage[] = nextMessages.slice(1).map(({ role, text }) => ({ role, text }));
       const reply = await callGemini({

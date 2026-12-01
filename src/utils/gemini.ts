@@ -1,4 +1,5 @@
 import { currentMonthKey, formatDateVN, getCustomerSummary, todayLocalKey } from '../domain/customerHelpers';
+import type { ParsedDutyData } from '../domain/dutyParser';
 import type { Customer, Settings } from '../domain/types';
 
 export interface GeminiMessage {
@@ -6,7 +7,11 @@ export interface GeminiMessage {
   text: string;
 }
 
-export function buildWorkspaceContext(customers: Customer[], settings: Settings): string {
+export function buildWorkspaceContext(
+  customers: Customer[],
+  settings: Settings,
+  dutyData?: ParsedDutyData | null,
+): string {
   const now = new Date();
   const vnTime = now.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   const todayKey = todayLocalKey(now);
@@ -29,46 +34,57 @@ export function buildWorkspaceContext(customers: Customer[], settings: Settings)
   lines.push(`- Khách sắp đến hạn / trễ hạn (<= 5 ngày): ${urgent.length}`);
   lines.push(``);
 
-  lines.push(`=== CHI TIẾT KHÁCH ĐANG TRIỂN KHAI (${active.length}) ===`);
-  if (active.length === 0) {
-    lines.push(`(Không có khách đang triển khai)`);
-  } else {
-    for (const { c, s } of active) {
-      const remTxt =
-        s.remainingDays === null
-          ? 'Chưa rõ hạn'
+  const formatCustomerBlock = (c: Customer, s: ReturnType<typeof getCustomerSummary>, isDoneBlock: boolean) => {
+    const remTxt =
+      s.remainingDays === null
+        ? 'Chưa rõ hạn'
+        : isDoneBlock
+          ? s.remainingDays > 0
+            ? `Hoàn thành sớm ${s.remainingDays} ngày`
+            : 'Hoàn thành đúng hạn'
           : s.remainingDays < 0
             ? `TRỄ ${-s.remainingDays} ngày`
             : s.remainingDays === 0
               ? 'Hạn HÔM NAY'
               : `Còn ${s.remainingDays} ngày`;
-      const meetingsTxt = s.upcomingMeetings.length
-        ? s.upcomingMeetings.map((m) => `${m.date.replace('T', ' ')} (${m.note})`).join('; ')
-        : 'Chưa có lịch hẹn sắp tới';
-      const milestonesTxt = s.stats.milestones.length
-        ? s.stats.milestones.map((m) => `${m.name}: ${formatDateVN(m.start || m.end)} [${m.status || 'Trống'}]`).join(' | ')
-        : 'Chưa đồng bộ timeline';
-      const earlyCare = c.careCycles?.[monthKey]?.early?.done ? 'Đã chăm đầu tháng' : 'Chưa chăm đầu tháng';
 
-      lines.push(`• ${c.name} | Trạng thái: ${s.status} | Gói: ${s.stats.durationDays} ngày | ${remTxt}`);
-      lines.push(`  - Bắt đầu: ${formatDateVN(s.stats.startDate)} | Nghiệm thu dự kiến: ${formatDateVN(s.handoverDate)} | SOP: ${s.sopPct}% (${s.sopDone}/48)`);
-      lines.push(`  - Lịch trình: ${milestonesTxt}`);
-      lines.push(`  - Lịch họp sắp tới: ${meetingsTxt}`);
-      lines.push(`  - Chăm sóc (${monthKey}): ${earlyCare}`);
-      if (c.notes) lines.push(`  - Ghi chú: ${c.notes}`);
+    const allMeetings = (c.meetingNotes || []).map(
+      (m) => `${m.date.replace('T', ' ')} [${m.done ? 'Đã họp' : m.autoFromSheet && !m.userEdited ? 'Từ Sheet' : 'Tự đặt'}] (${m.note})`,
+    );
+    const milestonesTxt = s.stats.milestones.length
+      ? s.stats.milestones.map((m) => `${m.name}: ${formatDateVN(m.start || m.end)} [${m.status || 'Trống'}]`).join(' | ')
+      : 'Chưa đồng bộ timeline';
+    const earlyCare = c.careCycles?.[monthKey]?.early?.done ? 'Đã chăm đầu tháng' : 'CHƯA chăm đầu tháng';
+    const midCare = c.careCycles?.[monthKey]?.mid?.done ? 'Đã hỏi thăm giữa tháng' : 'CHƯA hỏi thăm giữa tháng';
+
+    lines.push(`• ${c.name} | Ngành: ${c.industry || 'Chưa phân loại'} | Trạng thái: ${s.status} | Gói: ${s.stats.durationDays} ngày | ${remTxt}`);
+    lines.push(
+      `  - Bắt đầu: ${formatDateVN(s.stats.startDate)} | Nghiệm thu: ${formatDateVN(s.handoverDate)}${c.completedAt ? ` | Ngày xong: ${formatDateVN(c.completedAt.slice(0, 10))}` : ''} | SOP: ${s.sopPct}% (${s.sopDone}/48)`,
+    );
+    lines.push(`  - Lịch trình Timeline: ${milestonesTxt}`);
+    if (allMeetings.length) lines.push(`  - Lịch họp (${allMeetings.length}): ${allMeetings.join('; ')}`);
+    lines.push(`  - Chăm sóc (${monthKey}): ${earlyCare}${isDoneBlock ? `, ${midCare}` : ''}`);
+    if (c.careLogs?.length) {
+      const recentLogs = c.careLogs.slice(-3).map((l) => `${l.date}: ${l.content} -> ${l.result}`).join(' | ');
+      lines.push(`  - Nhật ký chăm sóc gần nhất: ${recentLogs}`);
     }
+    if (c.sheetLink) lines.push(`  - Link Sheet: ${c.sheetLink}`);
+    if (c.notes) lines.push(`  - Ghi chú: ${c.notes}`);
+  };
+
+  lines.push(`=== CHI TIẾT TOÀN BỘ KHÁCH ĐANG TRIỂN KHAI (${active.length}) ===`);
+  if (active.length === 0) {
+    lines.push(`(Không có khách đang triển khai)`);
+  } else {
+    for (const { c, s } of active) formatCustomerBlock(c, s, false);
   }
 
   lines.push(``);
-  lines.push(`=== CHI TIẾT KHÁCH ĐÃ HOÀN THÀNH (${done.length}) ===`);
+  lines.push(`=== CHI TIẾT TOÀN BỘ KHÁCH ĐÃ HOÀN THÀNH (${done.length}) ===`);
   if (done.length === 0) {
     lines.push(`(Chưa có khách hoàn thành)`);
   } else {
-    for (const { c, s } of done) {
-      const earlyCare = c.careCycles?.[monthKey]?.early?.done ? 'Đã chăm đầu tháng' : 'CHƯA chăm đầu tháng';
-      const midCare = c.careCycles?.[monthKey]?.mid?.done ? 'Đã hỏi thăm giữa tháng' : 'CHƯA hỏi thăm giữa tháng';
-      lines.push(`• ${c.name} | Gói: ${s.stats.durationDays} ngày | SOP: ${s.sopPct}% | Chăm sóc (${monthKey}): ${earlyCare}, ${midCare}`);
-    }
+    for (const { c, s } of done) formatCustomerBlock(c, s, true);
   }
 
   const todayPlans = settings.dailyPlans?.[todayKey] || [];
@@ -82,15 +98,43 @@ export function buildWorkspaceContext(customers: Customer[], settings: Settings)
     }
   }
 
+  // Toàn bộ dữ liệu Lịch trực team, Lịch nghỉ bù & SĐT liên hệ
+  lines.push(``);
+  lines.push(`=== LỊCH TRỰC TEAM, LỊCH NGHỈ BÙ & LIÊN HỆ ===`);
+  if (!dutyData || dutyData.weeks.length === 0) {
+    lines.push(`(Chưa tải được dữ liệu Google Sheet Lịch trực team)`);
+  } else {
+    lines.push(`Giờ trực: ${dutyData.shiftInfo}`);
+    if (dutyData.contacts.length) {
+      lines.push(`Danh bạ SĐT team: ${dutyData.contacts.map((ct) => `${ct.name}: ${ct.phone}`).join(' | ')}`);
+    }
+    lines.push(`Chi tiết lịch trực từng tuần (${dutyData.weeks.length} tuần):`);
+    for (const w of dutyData.weeks) {
+      const dayStrs = w.days
+        .filter((d) => d.dateKey && d.staff.length)
+        .map((d) => `${d.weekday} ${d.dateKey}: ${d.staff.join(' + ')}`);
+      if (dayStrs.length) {
+        lines.push(`• ${w.week} (${w.weekRange}): ${dayStrs.join(' | ')}`);
+      }
+    }
+    if (dutyData.dayOffs.length) {
+      lines.push(`Lịch nghỉ bù luân phiên (T2/T3):`);
+      for (const o of dutyData.dayOffs) {
+        lines.push(`• ${o.week} · ${o.weekday} ${o.dateKey}: Nghỉ bù ${o.staff.join(', ')}`);
+      }
+    }
+  }
+
   return lines.join('\n');
 }
 
 export const ASSISTANT_SYSTEM_PROMPT = `Bạn là Trợ lý AI cá nhân chuyên nghiệp của nhân viên Support triển khai AI (Thiện Bot Bán Hàng / DVHL Support Manager).
 Nhiệm vụ của bạn:
-1. Đọc chính xác dữ liệu thời gian thực về tất cả khách hàng, tiến độ SOP, lịch họp, công việc ngày và lịch chăm sóc định kỳ được cung cấp.
-2. Tư vấn, nhắc nhở chủ động, chỉ rõ việc ưu tiên số 1, cảnh báo sớm khách sắp trễ hạn hoặc thiếu lịch họp / thiếu chăm sóc.
-3. Khi được yêu cầu tạo báo cáo hoặc soạn tin nhắn gửi khách, viết ngắn gọn, lịch sự, chuẩn format để người dùng copy dán Zalo/Telegram ngay.
-4. Không bịa đặt tên khách hàng hay số liệu không có trong dữ liệu.
+1. Đọc chính xác toàn bộ dữ liệu thời gian thực về tất cả khách hàng (đang triển khai & đã hoàn thành), tiến độ SOP, lịch họp, công việc ngày, lịch chăm sóc định kỳ, VÀ toàn bộ Lịch trực team / Lịch nghỉ bù / SĐT nhân sự được cung cấp.
+2. Khi người dùng hỏi lịch trực hoặc lịch nghỉ của một thành viên cụ thể (ví dụ: Văn Thiện, Ngọc Đô, Huy Bảo, Vũ Duy, Minh Phát, Thành Phát, Minh Tiến...), hãy tra cứu chính xác từ mục LỊCH TRỰC TEAM và liệt kê đầy đủ theo ngày/tuần (ưu tiên các tuần hiện tại và sắp tới trước, hoặc đầy đủ nếu họ hỏi toàn bộ).
+3. Tư vấn, nhắc nhở chủ động, chỉ rõ việc ưu tiên số 1, cảnh báo sớm khách sắp trễ hạn hoặc thiếu lịch họp / thiếu chăm sóc.
+4. Khi được yêu cầu tạo báo cáo hoặc soạn tin nhắn gửi khách, viết ngắn gọn, lịch sự, chuẩn format để người dùng copy dán Zalo/Telegram ngay.
+5. Không bịa đặt tên khách hàng hay số liệu không có trong dữ liệu.
 
 QUY TẮC TRÌNH BÀY BẮT BUỘC (TUYỆT ĐỐI TUÂN THỦ):
 - TUYỆT ĐỐI KHÔNG sử dụng ký tự Markdown: KHÔNG dùng **, KHÔNG dùng ###, KHÔNG dùng ####, KHÔNG dùng ---, KHÔNG dùng dấu * ở đầu dòng, KHÔNG dùng dấu \`.
@@ -144,7 +188,7 @@ export async function callGemini(params: {
     contents,
     generationConfig: {
       temperature: 0.4,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 4096,
     },
   };
 
