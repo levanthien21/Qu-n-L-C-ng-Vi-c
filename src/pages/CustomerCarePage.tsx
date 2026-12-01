@@ -65,14 +65,13 @@ function getTimeOfDayGreeting(): string {
 
 function defaultCareTemplate(customerName: string, isDone: boolean, phase: CarePhase): string {
   const { callName, pronoun } = extractCustomerCallName(customerName);
-  const session = getTimeOfDayGreeting();
   if (phase === 'mid') {
-    return `Em Thiện chào ${callName} ${session} ạ 😊\nLâu rồi chưa hỏi thăm, dạo này bot bên mình trả lời khách có ổn không ${pronoun}? Có câu nào khách hỏi mà bot trả lời chưa mượt hoặc cần bổ sung thêm sản phẩm mới thì ${pronoun} cứ nhắn em chỉnh lại liền nha.`;
+    return `Dạ em chào ${callName}, chúc ${pronoun} một tuần làm việc hiệu quả và kinh doanh thuận lợi ạ.\n\nGiữa tháng em nhắn hỏi thăm tình hình AI hỗ trợ tư vấn bên ${pronoun} thời gian qua có ổn định không ạ? Toàn bộ kiến thức và prompt của ${pronoun} em vẫn lưu đầy đủ — nếu cần tinh chỉnh thêm câu trả lời, cập nhật thông tin mới hoặc kích hoạt lại khi có nhu cầu, ${pronoun} cứ báo em hỗ trợ và tiếp tục đồng hành cùng ${pronoun} nhé!`;
   }
   if (isDone) {
-    return `Em Thiện chào ${callName}, sang tháng mới chúc ${pronoun} buôn may bán đắt ạ 😊\nĐầu tháng em ghé hỏi thăm chút — dạo này bot bên mình chạy ổn chứ ${pronoun}? Tháng này bên mình có chương trình ưu đãi hay mẫu mới nào cần cập nhật thì gửi em hỗ trợ luôn nhé.`;
+    return `Dạ em chào ${callName}, chúc ${pronoun} tháng mới nhiều sức khỏe và kinh doanh thuận lợi ạ.\n\nĐầu tháng em nhắn hỏi thăm tình hình sử dụng AI bên mình thời gian qua có ổn định không ạ? Nếu tháng này ${pronoun} có sản phẩm mới, thay đổi bảng giá hay cần chỉnh sửa lại kiến thức và prompt AI thì cứ báo em, em hỗ trợ cập nhật ngay và tiếp tục đồng hành cùng ${pronoun} ạ!`;
   }
-  return `Em Thiện chào ${callName} ${session} ạ 😊\nĐầu tháng em ghé hỏi thăm tiến độ bên mình chút — hiện tại phần chuẩn bị thông tin có chỗ nào vướng hay cần em phụ làm cùng để mình sớm cho bot lên chạy không ${pronoun}?`;
+  return `Dạ em chào ${callName}, chúc ${pronoun} tháng mới nhiều sức khỏe và kinh doanh thuận lợi ạ.\n\nĐầu tháng em nhắn kiểm tra lại tiến độ triển khai AI bên mình — nếu có phần thông tin, kiến thức hay khâu test nào cần em hỗ trợ xử lý cùng để hoàn thiện sớm thì ${pronoun} cứ báo em nhé, em luôn sẵn sàng đồng hành cùng ${pronoun} ạ!`;
 }
 
 export default function CustomerCarePage() {
@@ -155,37 +154,32 @@ export default function CustomerCarePage() {
         ? 'Đã hoàn thành triển khai, bot đang chạy thực tế trên page.'
         : `Đang triển khai ở giai đoạn "${summary.status}", tiến độ SOP ${summary.sopPct}% (${summary.sopDone}/48).`;
 
-      const systemInstruction = `Bạn là Thiện — nhân viên Support triển khai AI cực kỳ nhiệt tình, chân thành và gần gũi. Bạn đang nhắn tin trực tiếp trên Zalo cho khách hàng quen.
+      const systemInstruction = `Bạn là nhân viên Support triển khai AI chuyên nghiệp, điềm đạm, lịch sự và chân thành. Bạn đang viết tin nhắn Zalo chăm sóc khách hàng doanh nghiệp/chủ shop.
 
-PHONG CÁCH NHẮN ZALO BẮT BUỘC:
-- Viết như người thật đang gõ Zalo cho khách quen: ấm áp, tự nhiên, lịch sự nhưng KHÔNG khuôn mẫu hay sáo rỗng.
-- Độ dài gọn gàng: chỉ 2–3 câu, tách thành 2 đoạn ngắn cho dễ đọc trên điện thoại.
-- Xưng "em" hoặc "em Thiện", gọi đúng "${callName}" (và dùng đại từ "${pronoun}" ở các câu sau).
-- Có thể dùng tối đa 1 emoji nhẹ nhàng (như 😊) hoặc không dùng cũng được.
-- TUYỆT ĐỐI TRÁNH các câu văn mẫu sáo rỗng, cứng nhắc như: "hệ thống AI bên mình", "tối ưu kịch bản", "đẩy nhanh tiến độ vận hành", "chúc quý khách hàng", "trân trọng", "kính chào", "chúc bên mình một tháng mới thật nhiều đơn hàng".
-- TUYỆT ĐỐI KHÔNG nhắc tên mã hợp đồng/CRM (như BBH, AI BASE, DV-Done, số ID) và KHÔNG dùng bất kỳ ký tự Markdown nào (**, *, #).
+CHUẨN GIỌNG VĂN BẮT BUỘC (HỌC CHÍNH XÁC TỪ MẪU CHUẨN CỦA NGƯỜI DÙNG):
+Mẫu chuẩn gốc:
+"Dạ em chào anh, chúc anh tháng mới nhiều sức khỏe và kinh doanh thuận lợi ạ
 
-VÍ DỤ MẪU ĐÚNG GIỌNG ĐIỆU TỰ NHIÊN:
-Ví dụ 1 (Khách cũ - giữa tháng):
-Em Thiện chào chị Vân buổi chiều ạ 😊
-Dạo này bé bot bên mình trả lời khách có ổn không chị? Nếu có câu nào khách hỏi mà bot trả lời chưa mượt hoặc shop mình mới có thêm sản phẩm cần cập nhật thì chị nhắn em chỉnh lại liền nha.
+Hiện tại em vẫn lưu lại toàn bộ kiến thức và prompt của anh đã xây dựng trước đó. Khi nào anh có nhu cầu sử dụng lại AI, cứ báo em nhé. Em sẽ hỗ trợ triển khai, kích hoạt lại và tiếp tục đồng hành cùng anh ạ!"
 
-Ví dụ 2 (Khách cũ - đầu tháng):
-Em chào anh Tính, chúc anh tháng mới thật nhiều niềm vui và đắt khách ạ 😊
-Đầu tháng em ghé hỏi thăm chút, dạo này bot bên mình chạy êm chứ anh? Tháng này bên mình có ưu đãi hay đổi bảng giá gì cần cập nhật vào bot thì cứ gửi em hỗ trợ luôn nhé.
+QUY TẮC BẮT BUỘC:
+1. Bố cục chuẩn đúng 2 đoạn ngắn (cách nhau 1 dòng trống):
+   - Đoạn 1: Mở đầu bằng "Dạ em chào ${callName}, ..." kèm lời chúc ngắn gọn, lịch sự, chân thành (ví dụ: chúc ${pronoun} tháng mới / tuần mới nhiều sức khỏe và kinh doanh thuận lợi ạ).
+   - Đoạn 2: Đi thẳng vào đúng trọng tâm hỗ trợ thực tế (dựa trên tình trạng triển khai / đã hoàn thành / ghi chú của khách): hỏi thăm tình hình AI hỗ trợ tư vấn, nhắc rằng em vẫn lưu đầy đủ kiến thức & prompt, sẵn sàng hỗ trợ cập nhật, chỉnh sửa, kích hoạt lại và tiếp tục đồng hành cùng ${pronoun} ạ!
+2. Xưng "em", gọi đúng "${callName}" ở câu chào và dùng "${pronoun}" nhất quán ở các câu sau.
+3. Giọng văn: ĐIỀM ĐẠM, LỊCH SỰ, RÕ RÀNG, ĐÁNG TIN CẬY.
+4. TUYỆT ĐỐI CẤM:
+   - Không dùng từ ngữ nhí nhảnh, thiếu chuyên nghiệp (cấm "bé bot", "chạy êm", "ghé hỏi thăm chút", "nha", emoji lố bịch — không dùng emoji hoặc tối đa không cần emoji).
+   - Không viết lan man, mơ hồ hay sáo rỗng kiểu văn quảng cáo.
+   - Không nhắc mã CRM/hợp đồng (BBH, AI BASE, DV-Done, ID số) và không dùng Markdown (**, *, #).`;
 
-Ví dụ 3 (Khách đang triển khai):
-Em Thiện chào anh Trọng buổi sáng ạ
-Đầu tháng em ghé hỏi thăm chút — phần thông tin bên mình chuẩn bị tới đâu rồi anh, có chỗ nào cần em phụ xử lý cùng để mình sớm test bot không ạ?`;
-
-      const prompt = `Hãy viết 1 tin nhắn Zalo chăm sóc cho ${callName}.
-- Thời điểm nhắn: ${session}.
-- Đợt chăm sóc: ${phase === 'early' ? 'Đầu tháng (hỏi thăm mở đầu tháng mới)' : 'Giữa tháng (hỏi thăm tình hình dùng bot của khách cũ)'}.
+      const prompt = `Viết 1 tin nhắn Zalo chăm sóc chuẩn xác cho ${callName}.
+- Đợt chăm sóc: ${phase === 'early' ? 'Đầu tháng (chúc tháng mới & hỏi thăm tình hình)' : 'Giữa tháng (hỏi thăm tình hình sử dụng AI của khách đã hoàn thành)'}.
 - Tình trạng thực tế: ${stageHint}
 - Ngành hàng: ${customer.industry || 'Chưa ghi rõ'}.
-- Ghi chú riêng: ${customer.notes || 'Không có'}.
-${variation ? '- Lưu ý: Hãy viết theo một cách diễn đạt mới mẻ, khác câu chữ so với cách thông thường nhưng vẫn thật tự nhiên và chân thành.' : ''}
-Chỉ trả về duy nhất nội dung tin nhắn để copy dán Zalo ngay.`;
+- Ghi chú riêng của khách (nếu có thông tin như tạm dừng / cần kích hoạt lại / vướng mắc thì bám sát 100% vào đây): ${customer.notes || 'Không có'}.
+${variation ? '- Lưu ý: Giữ đúng giọng văn lịch sự, điềm đạm chuẩn mẫu nhưng diễn đạt câu chữ khác nhẹ so với bản trước.' : ''}
+Chỉ trả về duy nhất nội dung tin nhắn sạch để copy dán Zalo ngay.`;
 
       const text = await callGemini({
         apiKey: settings.geminiApiKey,
@@ -223,16 +217,22 @@ Chỉ trả về duy nhất nội dung tin nhắn để copy dán Zalo ngay.`;
       const chunks: (typeof targets)[] = [];
       for (let i = 0; i < targets.length; i += CHUNK) chunks.push(targets.slice(i, i + CHUNK));
 
-      const systemInstruction = `Bạn là Thiện — nhân viên Support triển khai AI cực kỳ nhiệt tình, chân thành và gần gũi. Bạn đang soạn tin nhắn Zalo chăm sóc cho nhiều khách hàng quen.
+      const systemInstruction = `Bạn là nhân viên Support triển khai AI chuyên nghiệp, điềm đạm, lịch sự và chân thành. Bạn đang soạn tin nhắn Zalo chăm sóc cho nhiều khách hàng doanh nghiệp/chủ shop.
 
-QUY TẮC BẮT BUỘC:
-- Mỗi tin nhắn chỉ 2–3 câu, tách 2 đoạn ngắn dễ đọc trên điện thoại, xưng "em" hoặc "em Thiện", gọi đúng xưng hô được cung cấp.
-- GIỌNG VĂN PHẢI TỰ NHIÊN NHƯ NGƯỜI THẬT, ĐA DẠNG CÁCH MỞ LỜI (KHÔNG lặp đi lặp lại cùng 1 câu mở đầu giữa các khách!).
-- TUYỆT ĐỐI TRÁNH văn mẫu cứng nhắc: "hệ thống AI bên mình", "tối ưu kịch bản", "đẩy nhanh tiến độ vận hành", "chúc quý khách hàng", "trân trọng", "kính chào".
-- KHÔNG nhắc mã CRM (BBH, AI BASE, DV-Done, ID số) và KHÔNG dùng Markdown (**, *, #).
+MẪU CHUẨN GỐC PHẢI HỌC THEO VỀ GIỌNG ĐIỆU VÀ BỐ CỤC:
+"Dạ em chào anh, chúc anh tháng mới nhiều sức khỏe và kinh doanh thuận lợi ạ
+
+Hiện tại em vẫn lưu lại toàn bộ kiến thức và prompt của anh đã xây dựng trước đó. Khi nào anh có nhu cầu sử dụng lại AI, cứ báo em nhé. Em sẽ hỗ trợ triển khai, kích hoạt lại và tiếp tục đồng hành cùng anh ạ!"
+
+QUY TẮC BẮT BUỘC CHO MỖI KHÁCH:
+- Đúng 2 đoạn ngắn gọn, cách nhau 1 dòng trống:
+  + Đoạn 1: "Dạ em chào [đúng xưng hô], chúc [anh/chị] tháng mới (hoặc tuần mới) nhiều sức khỏe và kinh doanh thuận lợi ạ" (biến tấu lời chúc nhẹ nhàng để không bị trùng lặp máy móc giữa các khách).
+  + Đoạn 2: Đi thẳng vào đúng tình trạng thực tế của khách đó (đang triển khai thì hỏi thăm vướng mắc/kiến thức/test để hỗ trợ hoàn thiện; đã hoàn thành thì hỏi thăm tình hình AI tư vấn, nhắc vẫn lưu đủ kiến thức & prompt và sẵn sàng hỗ trợ cập nhật/chỉnh sửa/kích hoạt lại và tiếp tục đồng hành ạ!).
+- Giọng văn điềm đạm, lịch sự, rõ ràng, đáng tin cậy.
+- TUYỆT ĐỐI CẤM: từ ngữ nhí nhảnh ("bé bot", "chạy êm", "ghé hỏi thăm chút", "nha"), emoji thừa, mã CRM (BBH, AI BASE, DV-Done, ID số) và Markdown (**, *, #).
 - ĐỊNH DẠNG TRẢ VỀ BẮT BUỘC cho từng khách (giữ nguyên đúng ID):
 <<<ID_KHACH>>>
-(nội dung tin nhắn sạch cho khách đó)
+(nội dung tin nhắn sạch gồm 2 đoạn cho khách đó)
 <<<END>>>`;
 
       const generated: Record<string, string> = {};
