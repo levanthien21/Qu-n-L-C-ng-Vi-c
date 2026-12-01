@@ -8,6 +8,7 @@ import {
   Calendar,
   MessageSquare,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { currentMonthKey, getBadgeTone, getCustomerSummary } from '../domain/customerHelpers';
@@ -82,9 +83,10 @@ export default function CustomerCarePage() {
   const now = new Date();
   const [monthKey, setMonthKey] = useState(currentMonthKey(now));
   const [phase, setPhase] = useState<CarePhase>(now.getDate() >= 14 ? 'mid' : 'early');
-  const [draftMsg, setDraftMsg] = useState<{ customer: Customer; isDone: boolean; customerName: string; text: string } | null>(null);
+  const [draftsById, setDraftsById] = useState<Record<string, string>>({});
   const [loadingAI, setLoadingAI] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [loadingAll, setLoadingAll] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const enriched = useMemo(() => {
     return customers.map((c) => {
@@ -140,12 +142,7 @@ export default function CustomerCarePage() {
 
   const handleDraftMessage = async (customer: Customer, isDone: boolean, variation = false) => {
     if (!settings.geminiApiKey) {
-      setDraftMsg({
-        customer,
-        isDone,
-        customerName: customer.name,
-        text: defaultCareTemplate(customer.name, isDone, phase),
-      });
+      setDraftsById((prev) => ({ ...prev, [customer.id]: defaultCareTemplate(customer.name, isDone, phase) }));
       return;
     }
 
@@ -196,16 +193,95 @@ Chỉ trả về duy nhất nội dung tin nhắn để copy dán Zalo ngay.`;
         systemInstruction,
         messages: [{ role: 'user', text: prompt }],
       });
-      setDraftMsg({ customer, isDone, customerName: customer.name, text });
+      setDraftsById((prev) => ({ ...prev, [customer.id]: text }));
     } catch {
-      setDraftMsg({
-        customer,
-        isDone,
-        customerName: customer.name,
-        text: defaultCareTemplate(customer.name, isDone, phase),
-      });
+      setDraftsById((prev) => ({ ...prev, [customer.id]: defaultCareTemplate(customer.name, isDone, phase) }));
     } finally {
       setLoadingAI(null);
+    }
+  };
+
+  const handleDraftAll = async () => {
+    const unchecked = activeList.filter((x) => !(phase === 'early' ? x.early?.done : x.mid?.done));
+    const targets = unchecked.length > 0 ? unchecked : activeList;
+    if (targets.length === 0) return;
+
+    if (!settings.geminiApiKey) {
+      const next: Record<string, string> = {};
+      for (const { c, s } of targets) {
+        next[c.id] = defaultCareTemplate(c.name, s.isDone, phase);
+      }
+      setDraftsById((prev) => ({ ...prev, ...next }));
+      toast.success(`Đã soạn xong tin nhắn cho ${targets.length} khách`);
+      return;
+    }
+
+    setLoadingAll(true);
+    try {
+      const session = getTimeOfDayGreeting();
+      const CHUNK = 10;
+      const chunks: (typeof targets)[] = [];
+      for (let i = 0; i < targets.length; i += CHUNK) chunks.push(targets.slice(i, i + CHUNK));
+
+      const systemInstruction = `Bạn là Thiện — nhân viên Support triển khai AI cực kỳ nhiệt tình, chân thành và gần gũi. Bạn đang soạn tin nhắn Zalo chăm sóc cho nhiều khách hàng quen.
+
+QUY TẮC BẮT BUỘC:
+- Mỗi tin nhắn chỉ 2–3 câu, tách 2 đoạn ngắn dễ đọc trên điện thoại, xưng "em" hoặc "em Thiện", gọi đúng xưng hô được cung cấp.
+- GIỌNG VĂN PHẢI TỰ NHIÊN NHƯ NGƯỜI THẬT, ĐA DẠNG CÁCH MỞ LỜI (KHÔNG lặp đi lặp lại cùng 1 câu mở đầu giữa các khách!).
+- TUYỆT ĐỐI TRÁNH văn mẫu cứng nhắc: "hệ thống AI bên mình", "tối ưu kịch bản", "đẩy nhanh tiến độ vận hành", "chúc quý khách hàng", "trân trọng", "kính chào".
+- KHÔNG nhắc mã CRM (BBH, AI BASE, DV-Done, ID số) và KHÔNG dùng Markdown (**, *, #).
+- ĐỊNH DẠNG TRẢ VỀ BẮT BUỘC cho từng khách (giữ nguyên đúng ID):
+<<<ID_KHACH>>>
+(nội dung tin nhắn sạch cho khách đó)
+<<<END>>>`;
+
+      const generated: Record<string, string> = {};
+
+      await Promise.all(
+        chunks.map(async (group) => {
+          const itemLines = group
+            .map(({ c, s }) => {
+              const { callName, pronoun } = extractCustomerCallName(c.name);
+              const stage = s.isDone
+                ? 'Đã xong, bot đang chạy thực tế'
+                : `Đang triển khai (${s.status}, SOP ${s.sopPct}%)`;
+              return `- ID: ${c.id} | Gọi: "${callName}" (đại từ: ${pronoun}) | Tình trạng: ${stage} | Ngành: ${c.industry || 'Chưa rõ'} | Ghi chú: ${c.notes || 'Không'}`;
+            })
+            .join('\n');
+
+          const prompt = `Thời điểm nhắn: ${session}. Đợt: ${phase === 'early' ? 'Đầu tháng' : 'Giữa tháng'}.\nHãy soạn tin nhắn Zalo riêng biệt, tự nhiên cho từng khách sau đây theo đúng định dạng <<<ID>>> ... <<<END>>>:\n${itemLines}`;
+
+          try {
+            const raw = await callGemini({
+              apiKey: settings.geminiApiKey!,
+              model: settings.geminiModel || 'gemini-3.8-flash',
+              systemInstruction,
+              messages: [{ role: 'user', text: prompt }],
+            });
+
+            const regex = /<<<([^>]+)>>>\s*([\s\S]*?)<<<END>>>/g;
+            let match: RegExpExecArray | null;
+            while ((match = regex.exec(raw)) !== null) {
+              const id = match[1].trim();
+              const msg = match[2].trim();
+              if (id && msg) generated[id] = msg;
+            }
+          } catch {
+            // fallback handled below
+          }
+
+          for (const { c, s } of group) {
+            if (!generated[c.id]) {
+              generated[c.id] = defaultCareTemplate(c.name, s.isDone, phase);
+            }
+          }
+        }),
+      );
+
+      setDraftsById((prev) => ({ ...prev, ...generated }));
+      toast.success(`Đã soạn xong đồng loạt ${targets.length} tin nhắn chăm sóc!`);
+    } finally {
+      setLoadingAll(false);
     }
   };
 
@@ -296,56 +372,35 @@ Chỉ trả về duy nhất nội dung tin nhắn để copy dán Zalo ngay.`;
         </button>
       </div>
 
-      {/* Message Draft Box */}
-      {draftMsg && (
-        <div className="card p-4 space-y-3 border-[var(--accent)]">
-          <div className="flex items-center justify-between">
-            <div className="text-sm font-semibold text-[var(--text-primary)]">
-              Mẫu tin nhắn cho {draftMsg.customerName}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                disabled={loadingAI === draftMsg.customer.id}
-                onClick={() => handleDraftMessage(draftMsg.customer, draftMsg.isDone, true)}
-                className="btn-secondary btn-sm"
-              >
-                <RefreshCw size={14} strokeWidth={1.5} className={loadingAI === draftMsg.customer.id ? 'animate-spin' : ''} />
-                Viết lại khác
-              </button>
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(draftMsg.text);
-                  setCopied(true);
-                  toast.success('Đã copy tin nhắn dán Zalo');
-                  setTimeout(() => setCopied(false), 1800);
-                }}
-                className="btn-primary btn-sm"
-              >
-                {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
-                {copied ? 'Đã copy' : 'Copy tin nhắn'}
-              </button>
-              <button onClick={() => setDraftMsg(null)} className="btn-secondary btn-sm">
-                Đóng
-              </button>
-            </div>
-          </div>
-          <textarea
-            className="input text-sm leading-relaxed"
-            rows={3}
-            value={draftMsg.text}
-            onChange={(e) => setDraftMsg({ ...draftMsg, text: e.target.value })}
-          />
-        </div>
-      )}
-
       {/* Checklist */}
       <div className="card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm font-semibold text-[var(--text-primary)]">
             Danh sách {phase === 'early' ? 'đầu tháng' : 'giữa tháng'} <span className="font-mono text-xs text-[var(--text-muted)]">({monthKey})</span>
+            <span className="ml-2 text-xs font-mono text-[var(--text-secondary)]">
+              {pct}% ({doneCount}/{activeList.length})
+            </span>
           </div>
-          <div className="text-xs font-mono text-[var(--text-secondary)]">
-            {pct}% ({doneCount}/{activeList.length})
+
+          <div className="flex flex-wrap items-center gap-2">
+            {Object.keys(draftsById).length > 0 && (
+              <button
+                onClick={() => setDraftsById({})}
+                className="btn-secondary btn-sm"
+              >
+                Ẩn bản nháp ({Object.keys(draftsById).length})
+              </button>
+            )}
+            <button
+              disabled={loadingAll || activeList.length === 0}
+              onClick={handleDraftAll}
+              className="btn-primary btn-sm"
+            >
+              <Sparkles size={14} strokeWidth={1.8} className={loadingAll ? 'animate-spin' : ''} />
+              {loadingAll
+                ? 'Đang soạn đồng loạt...'
+                : `Soạn tất cả (${activeList.length - doneCount > 0 ? `${activeList.length - doneCount} chưa nhắn` : `${activeList.length} khách`})`}
+            </button>
           </div>
         </div>
 
@@ -358,48 +413,97 @@ Chỉ trả về duy nhất nội dung tin nhắn để copy dán Zalo ngay.`;
             {activeList.map(({ c, s, early, mid }) => {
               const item = phase === 'early' ? early : mid;
               const isChecked = !!item?.done;
+              const draftText = draftsById[c.id];
               return (
-                <div key={c.id} className="px-5 py-3 flex flex-wrap md:flex-nowrap items-center gap-3">
-                  <button
-                    onClick={() => toggleCare(c, phase)}
-                    className="shrink-0 text-[var(--text-muted)] hover:text-[#16a34a] transition-colors"
-                    title={isChecked ? 'Đánh dấu chưa chăm' : 'Tick đã chăm sóc'}
-                  >
-                    {isChecked ? <CheckCircle2 size={20} strokeWidth={1.5} className="text-[#16a34a]" /> : <Circle size={20} strokeWidth={1.5} />}
-                  </button>
+                <div key={c.id} className="px-5 py-3.5 space-y-2.5">
+                  <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
+                    <button
+                      onClick={() => toggleCare(c, phase)}
+                      className="shrink-0 text-[var(--text-muted)] hover:text-[#16a34a] transition-colors"
+                      title={isChecked ? 'Đánh dấu chưa chăm' : 'Tick đã chăm sóc'}
+                    >
+                      {isChecked ? <CheckCircle2 size={20} strokeWidth={1.5} className="text-[#16a34a]" /> : <Circle size={20} strokeWidth={1.5} />}
+                    </button>
 
-                  <div className="min-w-[200px] flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`text-sm font-medium ${isChecked ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
-                        {c.name}
-                      </span>
-                      <Badge tone={getBadgeTone(s.status)}>{s.status}</Badge>
-                      {isChecked && item?.at && (
-                        <span className="text-xs font-mono text-[var(--text-muted)]">
-                          {new Date(item.at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                    <div className="min-w-[200px] flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`text-sm font-semibold ${isChecked ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
+                          {c.name}
                         </span>
-                      )}
+                        <Badge tone={getBadgeTone(s.status)}>{s.status}</Badge>
+                        {isChecked && item?.at && (
+                          <span className="text-xs font-mono text-[var(--text-muted)]">
+                            {new Date(item.at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        )}
+                      </div>
                     </div>
+
+                    <div className="w-full md:w-64">
+                      <input
+                        type="text"
+                        className="input text-xs py-1.5"
+                        placeholder="Ghi chú phản hồi"
+                        value={item?.note || ''}
+                        onChange={(e) => updateNote(c, phase, e.target.value)}
+                      />
+                    </div>
+
+                    <button
+                      disabled={loadingAI === c.id || loadingAll}
+                      onClick={() => handleDraftMessage(c, s.isDone, !!draftText)}
+                      className="btn-secondary btn-sm shrink-0"
+                    >
+                      <MessageSquare size={14} strokeWidth={1.5} />
+                      {loadingAI === c.id ? 'Đang soạn' : draftText ? 'Viết lại' : 'Soạn tin nhắn'}
+                    </button>
                   </div>
 
-                  <div className="w-full md:w-64">
-                    <input
-                      type="text"
-                      className="input text-xs py-1.5"
-                      placeholder="Ghi chú phản hồi"
-                      value={item?.note || ''}
-                      onChange={(e) => updateNote(c, phase, e.target.value)}
-                    />
-                  </div>
-
-                  <button
-                    disabled={loadingAI === c.id}
-                    onClick={() => handleDraftMessage(c, s.isDone)}
-                    className="btn-secondary btn-sm shrink-0"
-                  >
-                    <MessageSquare size={14} strokeWidth={1.5} />
-                    {loadingAI === c.id ? 'Đang soạn' : 'Soạn tin nhắn'}
-                  </button>
+                  {draftText && (
+                    <div className="ml-0 md:ml-8 rounded-xl bg-white dark:bg-slate-800/80 border border-orange-300/80 dark:border-orange-500/30 p-3 space-y-2 shadow-sm">
+                      <textarea
+                        className="w-full bg-transparent text-sm leading-relaxed text-[var(--text-primary)] focus:outline-none resize-none"
+                        rows={3}
+                        value={draftText}
+                        onChange={(e) => setDraftsById((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                      />
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1.5 border-t border-[var(--border-hairline)]">
+                        <button
+                          disabled={loadingAI === c.id}
+                          onClick={() => handleDraftMessage(c, s.isDone, true)}
+                          className="btn-secondary btn-sm"
+                        >
+                          <RefreshCw size={13} className={loadingAI === c.id ? 'animate-spin' : ''} /> Viết lại khác
+                        </button>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(draftText);
+                            setCopiedId(c.id);
+                            toast.success('Đã copy tin nhắn dán Zalo');
+                            setTimeout(() => setCopiedId(null), 1600);
+                          }}
+                          className="btn-secondary btn-sm"
+                        >
+                          {copiedId === c.id ? <Check size={13} className="text-[#15803d]" /> : <Copy size={13} />}
+                          {copiedId === c.id ? 'Đã copy' : 'Copy'}
+                        </button>
+                        {!isChecked && (
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(draftText);
+                              toggleCare(c, phase);
+                              setCopiedId(c.id);
+                              toast.success(`Đã copy & đánh dấu xong ${c.name}`);
+                              setTimeout(() => setCopiedId(null), 1600);
+                            }}
+                            className="btn-primary btn-sm"
+                          >
+                            <Check size={13} /> Copy & Tick đã chăm
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
