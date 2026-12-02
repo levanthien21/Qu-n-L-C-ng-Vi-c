@@ -487,9 +487,18 @@ QUY TẮC BẮT BUỘC CHO MỖI KHÁCH:
 
                     <div className="min-w-[200px] flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`text-sm font-semibold ${isChecked ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
-                          {c.name}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(c.name);
+                            toast.success(`Đã copy: ${c.name}`);
+                          }}
+                          title="Bấm để copy tên khách hàng"
+                          className={`group inline-flex items-center gap-1.5 text-left text-sm font-semibold hover:text-[var(--accent)] transition-colors ${isChecked ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}
+                        >
+                          <span>{c.name}</span>
+                          <Copy size={12} className="opacity-40 group-hover:opacity-100 shrink-0 transition-opacity" />
+                        </button>
                         <Badge tone={getBadgeTone(s.status)}>{s.status}</Badge>
                         {isChecked && item?.at && (
                           <span className="text-xs font-mono text-[var(--text-muted)]">

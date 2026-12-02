@@ -671,7 +671,17 @@ export default function SchedulePage() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-sm text-[var(--text-primary)]">{m.customerName}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(m.customerName);
+                            toast.success(`Đã copy: ${m.customerName}`);
+                          }}
+                          title="Bấm để copy tên khách hàng"
+                          className="font-semibold text-sm text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors text-left"
+                        >
+                          {m.customerName}
+                        </button>
                         <Badge tone={t.tone}>{t.label}</Badge>
                         {m.autoFromSheet && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-300/60">
