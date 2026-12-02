@@ -86,6 +86,7 @@ export default function CustomerCarePage() {
   const [loadingAI, setLoadingAI] = useState<string | null>(null);
   const [loadingAll, setLoadingAll] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [viewFilter, setViewFilter] = useState<'pending' | 'done' | 'all'>('pending');
 
   const enriched = useMemo(() => {
     return customers.map((c) => {
@@ -100,7 +101,17 @@ export default function CustomerCarePage() {
 
   const activeList = phase === 'early' ? earlyList : midList;
   const doneCount = activeList.filter((x) => (phase === 'early' ? x.early?.done : x.mid?.done)).length;
+  const pendingCount = activeList.length - doneCount;
   const pct = activeList.length > 0 ? Math.round((doneCount / activeList.length) * 100) : 0;
+
+  const displayedList = useMemo(() => {
+    return activeList.filter((x) => {
+      const checked = !!(phase === 'early' ? x.early?.done : x.mid?.done);
+      if (viewFilter === 'pending') return !checked;
+      if (viewFilter === 'done') return checked;
+      return true;
+    });
+  }, [activeList, phase, viewFilter]);
 
   const toggleCare = (customer: Customer, p: CarePhase) => {
     const prevCycles = customer.careCycles || {};
@@ -375,11 +386,35 @@ QUY TẮC BẮT BUỘC CHO MỖI KHÁCH:
       {/* Checklist */}
       <div className="card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm font-semibold text-[var(--text-primary)]">
-            Danh sách {phase === 'early' ? 'đầu tháng' : 'giữa tháng'} <span className="font-mono text-xs text-[var(--text-muted)]">({monthKey})</span>
-            <span className="ml-2 text-xs font-mono text-[var(--text-secondary)]">
-              {pct}% ({doneCount}/{activeList.length})
-            </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="text-sm font-bold text-[var(--text-primary)]">
+              Danh sách {phase === 'early' ? 'đầu tháng' : 'giữa tháng'} <span className="font-mono text-xs text-[var(--text-muted)]">({monthKey})</span>
+              <span className="ml-2 text-xs font-mono text-[var(--text-secondary)]">
+                {pct}% ({doneCount}/{activeList.length})
+              </span>
+            </div>
+
+            {/* Bộ lọc Ẩn khách đã chăm */}
+            <div className="inline-flex rounded-lg bg-[var(--bg-raised)] p-0.5 border border-[var(--border-hairline)]">
+              {[
+                { key: 'pending', label: `Chưa chăm (${pendingCount})` },
+                { key: 'done', label: `Đã chăm (${doneCount})` },
+                { key: 'all', label: `Tất cả (${activeList.length})` },
+              ].map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setViewFilter(f.key as any)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                    viewFilter === f.key
+                      ? 'bg-[#1f1a17] text-white shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -399,18 +434,33 @@ QUY TẮC BẮT BUỘC CHO MỖI KHÁCH:
               <Sparkles size={14} strokeWidth={1.8} className={loadingAll ? 'animate-spin' : ''} />
               {loadingAll
                 ? 'Đang soạn đồng loạt...'
-                : `Soạn tất cả (${activeList.length - doneCount > 0 ? `${activeList.length - doneCount} chưa nhắn` : `${activeList.length} khách`})`}
+                : `Soạn tất cả (${pendingCount > 0 ? `${pendingCount} chưa nhắn` : `${activeList.length} khách`})`}
             </button>
           </div>
         </div>
 
-        {activeList.length === 0 ? (
-          <div className="p-10 text-center text-sm text-[var(--text-muted)]">
-            Chưa có khách hàng trong nhóm này
+        {displayedList.length === 0 ? (
+          <div className="p-10 text-center space-y-2">
+            <div className="text-sm font-semibold text-[var(--text-primary)]">
+              {viewFilter === 'pending' && activeList.length > 0
+                ? '🎉 Tuyệt vời! Bạn đã chăm sóc đủ 100% khách hàng trong đợt này.'
+                : viewFilter === 'done'
+                  ? 'Chưa có khách nào được tick đã chăm sóc.'
+                  : 'Chưa có khách hàng trong nhóm này.'}
+            </div>
+            {viewFilter === 'pending' && doneCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setViewFilter('done')}
+                className="btn-secondary btn-sm"
+              >
+                Xem lại {doneCount} khách đã chăm
+              </button>
+            )}
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-hairline)]">
-            {activeList.map(({ c, s, early, mid }) => {
+            {displayedList.map(({ c, s, early, mid }) => {
               const item = phase === 'early' ? early : mid;
               const isChecked = !!item?.done;
               const draftText = draftsById[c.id];
@@ -418,11 +468,21 @@ QUY TẮC BẮT BUỘC CHO MỖI KHÁCH:
                 <div key={c.id} className="px-5 py-3.5 space-y-2.5">
                   <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
                     <button
-                      onClick={() => toggleCare(c, phase)}
-                      className="shrink-0 text-[var(--text-muted)] hover:text-[#16a34a] transition-colors"
-                      title={isChecked ? 'Đánh dấu chưa chăm' : 'Tick đã chăm sóc'}
+                      onClick={() => {
+                        toggleCare(c, phase);
+                        if (!isChecked && viewFilter === 'pending') {
+                          toast.success(`Đã đánh dấu xong ${c.name} (ẩn khỏi danh sách chờ)`);
+                        }
+                      }}
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold border transition-all active:scale-[0.97] ${
+                        isChecked
+                          ? 'bg-[#15803d] text-white border-[#166534] shadow-sm'
+                          : 'bg-white hover:bg-emerald-50 text-[var(--text-secondary)] hover:text-[#15803d] border-[var(--border-strong)]'
+                      }`}
+                      title={isChecked ? 'Bấm để bỏ tick (chuyển lại chưa chăm)' : 'Tick đã chăm sóc & ẩn đi'}
                     >
-                      {isChecked ? <CheckCircle2 size={20} strokeWidth={1.5} className="text-[#16a34a]" /> : <Circle size={20} strokeWidth={1.5} />}
+                      {isChecked ? <CheckCircle2 size={15} strokeWidth={2} /> : <Circle size={15} strokeWidth={1.8} />}
+                      <span>{isChecked ? 'Đã chăm' : 'Tick xong'}</span>
                     </button>
 
                     <div className="min-w-[200px] flex-1">
