@@ -98,6 +98,15 @@ export function buildWorkspaceContext(
     }
   }
 
+  const personalList = settings.personalMeetings || [];
+  if (personalList.length > 0) {
+    lines.push(``);
+    lines.push(`=== LỊCH CÁ NHÂN (${personalList.length}) ===`);
+    for (const pm of personalList) {
+      lines.push(`• ${pm.date.replace('T', ' ')} | ${pm.title} [${pm.done ? 'Đã xong' : 'Sắp tới'}]${pm.note ? ` (${pm.note})` : ''}`);
+    }
+  }
+
   // Toàn bộ dữ liệu Lịch trực team, Lịch nghỉ bù & SĐT liên hệ
   lines.push(``);
   lines.push(`=== LỊCH TRỰC TEAM, LỊCH NGHỈ BÙ & LIÊN HỆ ===`);

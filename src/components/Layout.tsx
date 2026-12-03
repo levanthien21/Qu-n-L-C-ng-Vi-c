@@ -137,6 +137,36 @@ export default function Layout() {
           updateCustomer(c.id, { meetingNotes: newNotes });
         }
       }
+
+      // Nhắc lịch cá nhân
+      let personalUpdated = false;
+      const nextPersonal = (settings.personalMeetings || []).map((m) => {
+        if (m.done) return m;
+        const mTime = new Date(m.date + '+07:00').getTime();
+        const diffMins = (mTime - now) / 60000;
+        if (diffMins > 0 && diffMins <= firstMins && !m.notified) {
+          sendTelegramMessage(
+            settings.telegramToken!,
+            settings.telegramChatId!,
+            `🟣 [NHẮC LỊCH CÁ NHÂN ${firstMins} PHÚT] <b>${m.title}</b>\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}\n- Ghi chú: ${m.note || 'Không có'}`,
+          );
+          personalUpdated = true;
+          return { ...m, notified: true };
+        }
+        if (diffMins > 0 && diffMins <= secondMins && !m.notified10) {
+          sendTelegramMessage(
+            settings.telegramToken!,
+            settings.telegramChatId!,
+            `🔥 [LỊCH CÁ NHÂN ${secondMins} PHÚT] Sắp đến giờ: <b>${m.title}</b>\n- Thời gian: ${new Date(m.date).toLocaleString('vi-VN')}`,
+          );
+          personalUpdated = true;
+          return { ...m, notified10: true };
+        }
+        return m;
+      });
+      if (personalUpdated) {
+        useStore.getState().updateSettings({ personalMeetings: nextPersonal });
+      }
     };
 
     meetingReminderLoop();

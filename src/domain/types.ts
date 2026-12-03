@@ -192,6 +192,18 @@ export interface DailyPlanItem {
   doneAt?: string;
 }
 
+export interface PersonalMeeting {
+  id: string;
+  title: string;
+  date: string;
+  note?: string;
+  type?: string;
+  done?: boolean;
+  notified?: boolean;
+  notified10?: boolean;
+  notified0?: boolean;
+}
+
 export interface ReportTemplates {
   morning: string;
   evening: string;
@@ -239,6 +251,7 @@ export interface Settings {
   tgDutyEveningTime?: string;
   tgMeetingRemindFirst?: number;
   tgMeetingRemindSecond?: number;
+  personalMeetings?: PersonalMeeting[];
   lastDutyEveningNotify?: string;
 }
 

@@ -194,11 +194,16 @@ export default async function handler(req: any, res: any) {
         const activeCustomers = customers.filter((c: any) => !isCustomerDone(c));
         const doneCustomers = customers.filter((c: any) => isCustomerDone(c));
         const todayPlans = settings.dailyPlans?.[currentDateStr] || [];
-        const todayMeetings = customers.flatMap((c: any) =>
-          (c.meetingNotes || [])
+        const todayMeetings = [
+          ...customers.flatMap((c: any) =>
+            (c.meetingNotes || [])
+              .filter((m: any) => !m.done && String(m.date || '').startsWith(currentDateStr))
+              .map((m: any) => `${String(m.date).slice(11, 16)} · ${c.name} (${m.note})`),
+          ),
+          ...(settings.personalMeetings || [])
             .filter((m: any) => !m.done && String(m.date || '').startsWith(currentDateStr))
-            .map((m: any) => `${String(m.date).slice(11, 16)} · ${c.name} (${m.note})`),
-        );
+            .map((m: any) => `${String(m.date).slice(11, 16)} · [Cá nhân] ${m.title}${m.note ? ` (${m.note})` : ''}`),
+        ].sort();
 
         // Morning Agent Digest (customizable HH:mm VN, default 09:00)
         if (forceBriefing || (isWithinWindow(vnHour, vnMin, settings.tgMorningReportTime || '09:00', 25) && settings.lastMorningReport !== currentDateStr)) {
@@ -361,6 +366,43 @@ export default async function handler(req: any, res: any) {
           newNotes.push(m);
         }
         c.meetingNotes = newNotes;
+      }
+
+      // --- 4.5 PERSONAL MEETING REMINDERS ---
+      if (settings.telegramNotifyMeetings !== false && Array.isArray(settings.personalMeetings)) {
+        for (const m of settings.personalMeetings) {
+          if (m.done) continue;
+          const mTime = new Date(m.date + '+07:00').getTime();
+          const diffMins = (mTime - now) / 60000;
+          const timeStr = new Date(m.date + '+07:00').toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+          if (diffMins > 0 && diffMins <= firstRemindMins && !m.notified) {
+            await sendTelegram(
+              token,
+              chatId,
+              `🟣 [NHẮC LỊCH CÁ NHÂN ${firstRemindMins} PHÚT] <b>${m.title}</b>\n- Thời gian: ${timeStr}\n- Ghi chú: ${m.note || 'Không có'}`,
+            );
+            m.notified = true;
+            hasUpdates = true;
+          }
+          if (diffMins > 0 && diffMins <= secondRemindMins && !m.notified10) {
+            await sendTelegram(
+              token,
+              chatId,
+              `🔥 [LỊCH CÁ NHÂN ${secondRemindMins} PHÚT] Sắp đến giờ: <b>${m.title}</b>\n- Thời gian: ${timeStr}`,
+            );
+            m.notified10 = true;
+            hasUpdates = true;
+          }
+          if (diffMins <= 0 && diffMins > -10 && !m.notified0) {
+            await sendTelegram(
+              token,
+              chatId,
+              `🔴 [ĐÃ TỚI GIỜ LỊCH CÁ NHÂN] <b>${m.title}</b>\n- Thời gian: ${timeStr}`,
+            );
+            m.notified0 = true;
+            hasUpdates = true;
+          }
+        }
       }
 
       if (hasUpdates) {

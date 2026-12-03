@@ -17,7 +17,15 @@ const MEETING_TYPES: { key: string; label: string; tone: Tone }[] = [
   { key: 'b3', label: 'Buổi 3 / Nghiệm thu', tone: 'green' },
   { key: 'care', label: 'Chăm sóc KH', tone: 'blue' },
   { key: 'other', label: 'Khác', tone: 'slate' },
+  { key: 'personal', label: 'Cá nhân', tone: 'purple' },
+  { key: 'internal', label: 'Họp nội bộ', tone: 'purple' },
+  { key: 'family', label: 'Gia đình / Bạn bè', tone: 'purple' },
+  { key: 'health', label: 'Sức khỏe', tone: 'purple' },
 ];
+
+const CUSTOMER_TYPES = MEETING_TYPES.slice(0, 6);
+const PERSONAL_TYPES = MEETING_TYPES.slice(6);
+const PERSONAL_ID = '__personal__';
 
 const typeOf = (k?: string) => MEETING_TYPES.find((t) => t.key === k) || MEETING_TYPES[5];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -41,6 +49,7 @@ export default function SchedulePage() {
   const customers = useStore((s) => s.customers);
   const settings = useStore((s) => s.settings);
   const updateCustomer = useStore((s) => s.updateCustomer);
+  const updateSettings = useStore((s) => s.updateSettings);
 
   const { activeCustomers, doneCustomers } = useMemo(() => {
     const active: typeof customers = [];
@@ -52,10 +61,11 @@ export default function SchedulePage() {
     return { activeCustomers: active, doneCustomers: done };
   }, [customers]);
 
-  const [customerGroup, setCustomerGroup] = useState<'active' | 'done'>('active');
+  const [customerGroup, setCustomerGroup] = useState<'active' | 'done' | 'personal'>('active');
   const selectableCustomers = customerGroup === 'active' ? activeCustomers : doneCustomers;
 
   const [customerId, setCustomerId] = useState('');
+  const [personalTitle, setPersonalTitle] = useState('');
   const [type, setType] = useState('kickoff');
   const [date, setDate] = useState<Date | null>(null);
   const [note, setNote] = useState('');
@@ -78,16 +88,33 @@ export default function SchedulePage() {
   }, [selectableCustomers, customerId]);
 
   const allMeetings = useMemo(() => {
-    return customers
-      .flatMap((c) =>
-        (c.meetingNotes || []).map((m) => ({
-          ...m,
-          customerId: c.id,
-          customerName: c.name,
-        })),
-      )
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }, [customers]);
+    const fromCustomers = customers.flatMap((c) =>
+      (c.meetingNotes || []).map((m) => ({
+        ...m,
+        customerId: c.id,
+        customerName: c.name,
+        isPersonal: false,
+      })),
+    );
+    const fromPersonal = (settings.personalMeetings || []).map((m) => ({
+      id: m.id,
+      date: m.date,
+      note: m.note || typeOf(m.type || 'personal').label,
+      type: m.type || 'personal',
+      done: m.done,
+      notified: m.notified,
+      notified10: m.notified10,
+      notified0: m.notified0,
+      autoFromSheet: false,
+      userEdited: true,
+      customerId: PERSONAL_ID,
+      customerName: m.title,
+      isPersonal: true,
+    }));
+    return [...fromCustomers, ...fromPersonal].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+    );
+  }, [customers, settings.personalMeetings]);
 
   const todayKey = todayLocalKey();
   const nowMs = Date.now();
@@ -180,18 +207,63 @@ export default function SchedulePage() {
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    const targetId = customerId || selectableCustomers[0]?.id;
-    const customer = selectableCustomers.find((c) => c.id === targetId);
-    if (!customer || !date) return;
+    if (!date) return;
 
     if (date.getTime() < Date.now() - 60000) {
       toast.error('Không thể đặt lịch ở thời điểm trong quá khứ');
       return;
     }
 
+    const isoDate = toLocalInput(date);
+    const timeStr = date.toLocaleString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+
+    if (customerGroup === 'personal') {
+      const cleanTitle = personalTitle.trim();
+      if (!cleanTitle) {
+        toast.error('Vui lòng nhập tiêu đề lịch cá nhân');
+        return;
+      }
+      const typeLabel = typeOf(type).label;
+      const finalNote = note.trim() ? `${typeLabel} — ${note.trim()}` : typeLabel;
+      const nextPersonal = [
+        ...(settings.personalMeetings || []),
+        {
+          id: Date.now().toString(),
+          title: cleanTitle,
+          date: isoDate,
+          note: finalNote,
+          type,
+        },
+      ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      updateSettings({ personalMeetings: nextPersonal });
+
+      if (settings.telegramToken && settings.telegramChatId) {
+        sendTelegramMessage(
+          settings.telegramToken,
+          settings.telegramChatId,
+          `🟣 <b>ĐÃ ĐẶT LỊCH CÁ NHÂN MỚI</b>\nTiêu đề: <b>${cleanTitle}</b>\nNội dung: ${finalNote}\nThời gian: ${timeStr}`,
+        );
+      }
+
+      setPersonalTitle('');
+      setDate(null);
+      setNote('');
+      toast.success(`Đã đặt lịch cá nhân: ${cleanTitle}`);
+      return;
+    }
+
+    const targetId = customerId || selectableCustomers[0]?.id;
+    const customer = selectableCustomers.find((c) => c.id === targetId);
+    if (!customer) return;
+
     const typeLabel = typeOf(type).label;
     const finalNote = note.trim() ? `${typeLabel} — ${note.trim()}` : typeLabel;
-    const isoDate = toLocalInput(date);
     const newItem = {
       id: Date.now().toString(),
       date: isoDate,
@@ -205,13 +277,6 @@ export default function SchedulePage() {
     updateCustomer(customer.id, { meetingNotes: nextList });
 
     if (settings.telegramToken && settings.telegramChatId) {
-      const timeStr = date.toLocaleString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      });
       sendTelegramMessage(
         settings.telegramToken,
         settings.telegramChatId,
@@ -225,6 +290,14 @@ export default function SchedulePage() {
   };
 
   const toggleDone = (cId: string, mId: string) => {
+    if (cId === PERSONAL_ID) {
+      updateSettings({
+        personalMeetings: (settings.personalMeetings || []).map((m) =>
+          m.id === mId ? { ...m, done: !m.done } : m,
+        ),
+      });
+      return;
+    }
     const c = customers.find((x) => x.id === cId);
     if (!c) return;
     updateCustomer(cId, {
@@ -244,26 +317,43 @@ export default function SchedulePage() {
       toast.error('Không thể đổi lịch về thời điểm trong quá khứ');
       return;
     }
-    const c = customers.find((x) => x.id === cId);
-    if (!c) return;
     const isoDate = toLocalInput(editDate);
-    const nextList = (c.meetingNotes || [])
-      .map((m) =>
-        m.id === mId
-          ? {
-              ...m,
-              date: isoDate,
-              note: editNote.trim() || m.note,
-              notified: false,
-              notified10: false,
-              notified0: false,
-              userEdited: true,
-            }
-          : m,
-      )
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-    updateCustomer(cId, { meetingNotes: nextList });
+    if (cId === PERSONAL_ID) {
+      const nextPersonal = (settings.personalMeetings || [])
+        .map((m) =>
+          m.id === mId
+            ? {
+                ...m,
+                date: isoDate,
+                note: editNote.trim() || m.note,
+                notified: false,
+                notified10: false,
+                notified0: false,
+              }
+            : m,
+        )
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      updateSettings({ personalMeetings: nextPersonal });
+    } else {
+      const c = customers.find((x) => x.id === cId);
+      if (!c) return;
+      const nextList = (c.meetingNotes || [])
+        .map((m) =>
+          m.id === mId
+            ? {
+                ...m,
+                date: isoDate,
+                note: editNote.trim() || m.note,
+                notified: false,
+                notified10: false,
+                notified0: false,
+                userEdited: true,
+              }
+            : m,
+        )
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      updateCustomer(cId, { meetingNotes: nextList });
+    }
 
     if (settings.telegramToken && settings.telegramChatId) {
       const timeStr = editDate.toLocaleString('vi-VN', {
@@ -276,15 +366,21 @@ export default function SchedulePage() {
       sendTelegramMessage(
         settings.telegramToken,
         settings.telegramChatId,
-        `🔄 <b>ĐÃ ĐIỀU CHỈNH LỊCH HẸN</b>\nKhách hàng: <b>${customerName}</b>\nNội dung: ${editNote.trim()}\nThời gian mới: ${timeStr}`,
+        `🔄 <b>ĐÃ ĐIỀU CHỈNH LỊCH HẸN</b>\n${cId === PERSONAL_ID ? 'Lịch cá nhân' : 'Khách hàng'}: <b>${customerName}</b>\nNội dung: ${editNote.trim()}\nThời gian mới: ${timeStr}`,
       );
     }
     setEditingKey(null);
-    toast.success(`Đã cập nhật lịch hẹn với ${customerName}`);
+    toast.success(`Đã cập nhật lịch hẹn: ${customerName}`);
   };
 
   const deleteMeeting = (cId: string, mId: string) => {
     if (!window.confirm('Xóa lịch hẹn này?')) return;
+    if (cId === PERSONAL_ID) {
+      updateSettings({
+        personalMeetings: (settings.personalMeetings || []).filter((m) => m.id !== mId),
+      });
+      return;
+    }
     const c = customers.find((x) => x.id === cId);
     if (!c) return;
     updateCustomer(cId, {
@@ -344,11 +440,14 @@ export default function SchedulePage() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">Đặt lịch hẹn mới</h2>
-            <div className="inline-flex rounded-lg bg-[var(--bg-raised)] p-0.5">
+            <div className="inline-flex rounded-lg bg-[var(--bg-raised)] p-0.5 border border-[var(--border-hairline)]">
               <button
                 type="button"
-                onClick={() => setCustomerGroup('active')}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                onClick={() => {
+                  setCustomerGroup('active');
+                  if (PERSONAL_TYPES.some((t) => t.key === type)) setType('kickoff');
+                }}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
                   customerGroup === 'active'
                     ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-secondary)]'
@@ -358,14 +457,31 @@ export default function SchedulePage() {
               </button>
               <button
                 type="button"
-                onClick={() => setCustomerGroup('done')}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                onClick={() => {
+                  setCustomerGroup('done');
+                  if (PERSONAL_TYPES.some((t) => t.key === type)) setType('care');
+                }}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
                   customerGroup === 'done'
                     ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
                 Đã hoàn thành ({doneCustomers.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomerGroup('personal');
+                  if (!PERSONAL_TYPES.some((t) => t.key === type)) setType('personal');
+                }}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                  customerGroup === 'personal'
+                    ? 'bg-[#7c3aed] text-white shadow-sm'
+                    : 'text-[#7c3aed] hover:bg-purple-100/60'
+                }`}
+              >
+                Lịch cá nhân
               </button>
             </div>
           </div>
@@ -384,25 +500,35 @@ export default function SchedulePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
           <div className="md:col-span-3">
-            <select
-              className="input"
-              value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-              disabled={selectableCustomers.length === 0}
-            >
-              {selectableCustomers.length === 0 && (
-                <option value="">
-                  {customerGroup === 'active' ? 'Không có khách đang triển khai' : 'Chưa có khách đã hoàn thành'}
-                </option>
-              )}
-              {selectableCustomers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            {customerGroup === 'personal' ? (
+              <input
+                type="text"
+                className="input"
+                placeholder="Tiêu đề lịch cá nhân (VD: Họp nội bộ...)"
+                value={personalTitle}
+                onChange={(e) => setPersonalTitle(e.target.value)}
+              />
+            ) : (
+              <select
+                className="input"
+                value={customerId}
+                onChange={(e) => setCustomerId(e.target.value)}
+                disabled={selectableCustomers.length === 0}
+              >
+                {selectableCustomers.length === 0 && (
+                  <option value="">
+                    {customerGroup === 'active' ? 'Không có khách đang triển khai' : 'Chưa có khách đã hoàn thành'}
+                  </option>
+                )}
+                {selectableCustomers.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            )}
           </div>
           <div className="md:col-span-2">
             <select className="input" value={type} onChange={(e) => setType(e.target.value)}>
-              {MEETING_TYPES.map((t) => (
+              {(customerGroup === 'personal' ? PERSONAL_TYPES : CUSTOMER_TYPES).map((t) => (
                 <option key={t.key} value={t.key}>{t.label}</option>
               ))}
             </select>
@@ -435,8 +561,12 @@ export default function SchedulePage() {
             />
           </div>
           <div className="md:col-span-2">
-            <button type="submit" disabled={!date || selectableCustomers.length === 0} className="btn-primary w-full h-full">
-              Đặt lịch
+            <button
+              type="submit"
+              disabled={!date || (customerGroup === 'personal' ? !personalTitle.trim() : selectableCustomers.length === 0)}
+              className="btn-primary w-full h-full"
+            >
+              {customerGroup === 'personal' ? 'Đặt lịch cá nhân' : 'Đặt lịch'}
             </button>
           </div>
         </div>
@@ -548,9 +678,11 @@ export default function SchedulePage() {
                         className={`truncate rounded px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${
                           m.done
                             ? 'bg-emerald-100 text-emerald-800 line-through opacity-75'
-                            : isSheetOnly
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-[#ea580c] text-white'
+                            : m.isPersonal
+                              ? 'bg-[#7c3aed] text-white'
+                              : isSheetOnly
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-[#ea580c] text-white'
                         }`}
                         title={`${hhmm} · ${m.customerName} (${m.note})`}
                       >
