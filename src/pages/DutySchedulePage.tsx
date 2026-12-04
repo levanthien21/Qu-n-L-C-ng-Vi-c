@@ -57,6 +57,22 @@ function memberDot(name: string) {
   return MEMBER_DOTS[Math.abs(h) % MEMBER_DOTS.length];
 }
 
+/** Kiểm tra ngày DD/MM đã qua so với hôm nay chưa (xử lý chuẩn giao thừa tháng 12 -> tháng 1) */
+function isDateKeyPast(dateKey: string, now: Date): boolean {
+  const m = String(dateKey || '').match(/^(\d{2})\/(\d{2})$/);
+  if (!m) return false;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const curMonth = now.getMonth() + 1;
+  let year = now.getFullYear();
+  if (curMonth >= 11 && month <= 2) year += 1;
+  else if (curMonth <= 2 && month >= 11) year -= 1;
+
+  const target = new Date(year, month - 1, day, 0, 0, 0, 0);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  return target.getTime() < today.getTime();
+}
+
 export default function DutySchedulePage() {
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
@@ -78,6 +94,7 @@ export default function DutySchedulePage() {
   const [error, setError] = useState('');
   const [selectedWeekIdx, setSelectedWeekIdx] = useState<number | null>(null);
   const [selectedMember, setSelectedMember] = useState<string>('ALL');
+  const [showPast, setShowPast] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
   const [settingWebhook, setSettingWebhook] = useState(false);
@@ -135,8 +152,14 @@ export default function DutySchedulePage() {
     return idx >= 0 ? idx : Math.max(0, parsed.weeks.length - 1);
   }, [parsed, todayKey]);
 
-  const activeWeekIdx = selectedWeekIdx !== null ? selectedWeekIdx : currentWeekIdx;
+  const minWeekIdx = showPast ? 0 : currentWeekIdx;
+  const activeWeekIdx = selectedWeekIdx !== null ? Math.max(minWeekIdx, selectedWeekIdx) : currentWeekIdx;
   const activeWeek = parsed?.weeks[activeWeekIdx] || null;
+  const visibleWeekDays = useMemo(() => {
+    if (!activeWeek) return [];
+    if (showPast) return activeWeek.days;
+    return activeWeek.days.filter((d) => d.dateKey && !isDateKeyPast(d.dateKey, now));
+  }, [activeWeek, showPast, todayKey]);
 
   const memberList = useMemo(() => {
     if (!parsed) return [];
@@ -154,19 +177,24 @@ export default function DutySchedulePage() {
   const memberSchedule = useMemo(() => {
     if (!parsed || selectedMember === 'ALL') return null;
     const q = normalizeVN(selectedMember);
-    const futureWeeks = parsed.weeks.slice(Math.max(0, currentWeekIdx));
-    const shifts = futureWeeks.flatMap((w) =>
+    const weeksPool = showPast ? parsed.weeks : parsed.weeks.slice(Math.max(0, currentWeekIdx));
+    const shifts = weeksPool.flatMap((w) =>
       w.days
-        .filter((d) => d.staff.some((s) => normalizeVN(s).includes(q)))
+        .filter(
+          (d) =>
+            d.staff.some((s) => normalizeVN(s).includes(q)) &&
+            (showPast || !isDateKeyPast(d.dateKey, now)),
+        )
         .map((d) => ({ week: w.week, ...d })),
     );
-    const futureWeekNames = new Set(futureWeeks.map((w) => w.week));
     const offs = parsed.dayOffs.filter(
-      (o) => futureWeekNames.has(o.week) && o.staff.some((s) => normalizeVN(s).includes(q)),
+      (o) =>
+        o.staff.some((s) => normalizeVN(s).includes(q)) &&
+        (showPast || !isDateKeyPast(o.dateKey, now)),
     );
     const contact = parsed.contacts.find((c) => normalizeVN(c.name).includes(q));
     return { shifts, offs, contact };
-  }, [parsed, selectedMember, currentWeekIdx]);
+  }, [parsed, selectedMember, currentWeekIdx, showPast, todayKey]);
 
   const handleSendGroupNow = async () => {
     if (!parsed) return;
@@ -399,9 +427,20 @@ export default function DutySchedulePage() {
                 <p className="text-xs text-[var(--text-muted)] mt-0.5 font-mono">{memberSchedule.contact.phone}</p>
               )}
             </div>
-            <button onClick={() => setSelectedMember('ALL')} className="btn-secondary btn-sm">
-              Xem theo tuần
-            </button>
+            <div className="flex items-center gap-3">
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showPast}
+                  onChange={(e) => setShowPast(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                Hiện lịch đã qua
+              </label>
+              <button onClick={() => setSelectedMember('ALL')} className="btn-secondary btn-sm">
+                Xem theo tuần
+              </button>
+            </div>
           </div>
 
           {memberSchedule.shifts.length === 0 ? (
@@ -455,8 +494,8 @@ export default function DutySchedulePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <button
-                disabled={!parsed || activeWeekIdx <= 0}
-                onClick={() => setSelectedWeekIdx(Math.max(0, activeWeekIdx - 1))}
+                disabled={!parsed || activeWeekIdx <= minWeekIdx}
+                onClick={() => setSelectedWeekIdx(Math.max(minWeekIdx, activeWeekIdx - 1))}
                 className="btn-secondary btn-sm"
               >
                 <ChevronLeft size={15} strokeWidth={1.5} /> Tuần trước
@@ -476,16 +515,27 @@ export default function DutySchedulePage() {
               </button>
             </div>
 
-            {activeWeekIdx !== currentWeekIdx && (
-              <button onClick={() => setSelectedWeekIdx(currentWeekIdx)} className="text-xs font-medium text-[var(--accent)] hover:underline">
-                Về tuần hiện tại
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showPast}
+                  onChange={(e) => setShowPast(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                Hiện lịch đã qua
+              </label>
+              {activeWeekIdx !== currentWeekIdx && (
+                <button onClick={() => setSelectedWeekIdx(currentWeekIdx)} className="text-xs font-medium text-[var(--accent)] hover:underline">
+                  Về tuần hiện tại
+                </button>
+              )}
+            </div>
           </div>
 
           {activeWeek ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
-              {activeWeek.days.map((d, idx) => {
+              {visibleWeekDays.map((d, idx) => {
                 const isToday = d.dateKey === todayKey;
                 const dayOff = parsed?.dayOffs.find((o) => o.dateKey === d.dateKey);
                 return (
