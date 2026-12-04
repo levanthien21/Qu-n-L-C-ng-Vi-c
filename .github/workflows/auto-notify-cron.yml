@@ -1,0 +1,22 @@
+name: 24/7 Auto Telegram Notifications
+
+on:
+  schedule:
+    # Chạy tự động mỗi 5 phút trên máy chủ đám mây GitHub (hoạt động 24/7 kể cả khi tắt máy tính)
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: auto-notify-cron
+  cancel-in-progress: true
+
+jobs:
+  trigger-cron:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Trigger Vercel Cron Agent
+        run: |
+          echo "Triggering https://dvhl-support-manager.vercel.app/api/cron ..."
+          curl -fsS --retry 2 --retry-delay 3 --max-time 55 "https://dvhl-support-manager.vercel.app/api/cron"
+          echo ""

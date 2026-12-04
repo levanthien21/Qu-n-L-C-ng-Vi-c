@@ -342,7 +342,7 @@ export default async function handler(req: any, res: any) {
             shouldUpdate = true;
           }
 
-          if (diffMins <= 0 && diffMins > -10 && !m.notified0) {
+          if (diffMins <= 2 && diffMins > -15 && !m.notified0) {
             await sendTelegram(
               token,
               chatId,
@@ -393,7 +393,7 @@ export default async function handler(req: any, res: any) {
             m.notified10 = true;
             hasUpdates = true;
           }
-          if (diffMins <= 0 && diffMins > -10 && !m.notified0) {
+          if (diffMins <= 2 && diffMins > -15 && !m.notified0) {
             await sendTelegram(
               token,
               chatId,
