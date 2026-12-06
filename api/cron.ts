@@ -407,8 +407,41 @@ export default async function handler(req: any, res: any) {
 
       if (hasUpdates) {
         globalHasUpdates = true;
-        appData.settings = settings;
-        updatePromises.push(Promise.resolve(supabase.from('app_data').upsert({ id: tenantId, data: appData })));
+        // Đọc lại danh sách khách hàng mới nhất trên Supabase trước khi ghi đè để KHÔNG BAO GIỜ làm sống lại khách người dùng vừa xóa
+        updatePromises.push(
+          (async () => {
+            const { data: freshRow } = await supabase
+              .from('app_data')
+              .select('data')
+              .eq('id', tenantId)
+              .single();
+            const freshData = (freshRow?.data as any) || appData;
+            const freshCustomerIds = new Set((freshData.customers || []).map((c: any) => c.id));
+            const updatedById = new Map(customers.map((c: any) => [c.id, c]));
+
+            const mergedCustomers = (freshData.customers || []).map((fc: any) => {
+              const uc = updatedById.get(fc.id);
+              if (!uc) return fc;
+              return {
+                ...fc,
+                sheetData: uc.sheetData ?? fc.sheetData,
+                lastSheetSync: uc.lastSheetSync ?? fc.lastSheetSync,
+                meetingNotes: uc.meetingNotes ?? fc.meetingNotes,
+              };
+            });
+
+            // Chỉ giữ lại các khách hàng vẫn còn tồn tại trên bản mới nhất
+            const mergedData = {
+              ...freshData,
+              customers: mergedCustomers.filter((c: any) => freshCustomerIds.has(c.id)),
+              settings: {
+                ...(freshData.settings || {}),
+                ...settings,
+              },
+            };
+            await supabase.from('app_data').upsert({ id: tenantId, data: mergedData });
+          })(),
+        );
       }
     }
 

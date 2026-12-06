@@ -161,8 +161,13 @@ export const useStore = create<State>((set, get) => {
         hydrate(cached);
         sweepRecurring();
         // Âm thầm đồng bộ dữ liệu mới nhất từ Supabase ở nền
+        const fetchStartedAt = Date.now();
         void repository.loadAll().then((remote) => {
           if (remote) {
+            // Nếu người dùng vừa xóa/sửa trong lúc đang tải nền, bỏ qua bản cũ từ server
+            if (typeof (repository as any).wasMutatedSince === 'function' && (repository as any).wasMutatedSince(fetchStartedAt)) {
+              return;
+            }
             // Chống mất dữ liệu: không ghi đè state đang có khách bằng dữ liệu rỗng từ server nếu gặp sự cố bất thường
             if (remote.customers.length === 0 && cached.customers.length > 0) {
               console.warn('Bỏ qua đồng bộ rỗng từ server để bảo vệ dữ liệu cục bộ');

@@ -57,8 +57,14 @@ export function writeLocalCache(data: AppData): void {
 export class SupabaseRepository implements Repository {
   private memory: AppData | null = null;
   private writeTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastMutationAt = 0;
+
+  wasMutatedSince(timestampMs: number): boolean {
+    return this.lastMutationAt >= timestampMs;
+  }
 
   private async read(): Promise<AppData | null> {
+    const startedAt = Date.now();
     const { data, error } = await supabase
       .from('app_data')
       .select('data')
@@ -73,12 +79,34 @@ export class SupabaseRepository implements Repository {
     }
     if (!data) return null;
     const normalized = normalizeData(data.data as Partial<AppData>);
+    // Nếu người dùng vừa thao tác (xóa/sửa) trong lúc đang tải từ server, KHÔNG ghi đè memory/cache bằng bản cũ
+    if (this.lastMutationAt >= startedAt && this.memory) {
+      return this.memory;
+    }
     this.memory = normalized;
     writeLocalCache(normalized);
     return normalized;
   }
 
+  private async flushNow(appData: AppData): Promise<void> {
+    this.lastMutationAt = Date.now();
+    this.memory = appData;
+    writeLocalCache(appData);
+    if (this.writeTimer) {
+      clearTimeout(this.writeTimer);
+      this.writeTimer = null;
+    }
+    const { error } = await supabase
+      .from('app_data')
+      .upsert({ id: workspaceId(), data: appData });
+    if (error) {
+      console.error('Supabase immediate write error:', error);
+      throw new Error(error.message);
+    }
+  }
+
   private scheduleWrite(appData: AppData): Promise<void> {
+    this.lastMutationAt = Date.now();
     this.memory = appData;
     writeLocalCache(appData);
 
@@ -98,7 +126,7 @@ export class SupabaseRepository implements Repository {
     });
   }
 
-  private async mutate(fn: (d: AppData) => void): Promise<void> {
+  private async mutate(fn: (d: AppData) => void, immediate = false): Promise<void> {
     const base = this.memory ?? readLocalCache() ?? (await this.read()) ?? normalizeData({});
     const clone: AppData = {
       ...base,
@@ -108,7 +136,11 @@ export class SupabaseRepository implements Repository {
       settings: { ...base.settings },
     };
     fn(clone);
-    await this.scheduleWrite(clone);
+    if (immediate) {
+      await this.flushNow(clone);
+    } else {
+      await this.scheduleWrite(clone);
+    }
   }
 
   async loadAll(): Promise<AppData | null> {
@@ -117,9 +149,7 @@ export class SupabaseRepository implements Repository {
 
   async replaceAll(data: AppData): Promise<void> {
     const normalized = normalizeData(data);
-    this.memory = normalized;
-    writeLocalCache(normalized);
-    await supabase.from('app_data').upsert({ id: workspaceId(), data: normalized });
+    await this.flushNow(normalized);
   }
 
   saveCustomer(customer: Customer): Promise<void> {
@@ -131,10 +161,11 @@ export class SupabaseRepository implements Repository {
   }
 
   deleteCustomer(customerId: string): Promise<void> {
+    // Ghi lập tức lên Supabase (không debounce 350ms) để bấm F5 ngay sau khi xóa vẫn không bị hiện lại
     return this.mutate((d) => {
       d.customers = d.customers.filter((c) => c.id !== customerId);
       d.tasks = d.tasks.filter((t) => t.customerId !== customerId);
-    });
+    }, true);
   }
 
   saveTasks(tasks: Task[]): Promise<void> {
