@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { customerWaitingDays } from '../domain/status';
 import { syncMeetingsFromSheet } from '../domain/meetingSync';
+import { slimSheetData } from '../domain/sheetParser';
 import { useStore } from '../store/useStore';
 import { sendTelegramMessage } from '../utils/telegram';
 
@@ -86,7 +87,7 @@ export default function Layout() {
           if (data.success && data.data) {
             const syncedMeetings = syncMeetingsFromSheet(c.meetingNotes, data.data);
             updateCustomer(c.id, {
-              sheetData: data.data,
+              sheetData: slimSheetData(data.data),
               lastSheetSync: new Date().toISOString(),
               ...(syncedMeetings.changed ? { meetingNotes: syncedMeetings.meetings } : {}),
             });

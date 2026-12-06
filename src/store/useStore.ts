@@ -40,7 +40,7 @@ interface State {
   // KhÃ¡ch hÃ ng
   addCustomer(input: NewCustomerInput, templateId: string, autoCompletePast: boolean): string | null;
   updateCustomer(id: string, patch: Partial<Customer>): void;
-  deleteCustomer(id: string): void;
+  deleteCustomer(id: string): Promise<void>;
   setManualStatus(id: string, status: ManualStatus | null, note?: string): void;
   rescheduleStart(id: string, newStart: DateStr, reason: string): void;
   toggleMeetingConfirmed(id: string, no: 1 | 2 | 3): void;
@@ -230,12 +230,12 @@ export const useStore = create<State>((set, get) => {
       patchCustomer(id, (c) => ({ ...c, ...patch }));
     },
 
-    deleteCustomer(id) {
+    async deleteCustomer(id) {
       set({
         customers: get().customers.filter((c) => c.id !== id),
         tasks: get().tasks.filter((t) => t.customerId !== id),
       });
-      void repository.deleteCustomer(id);
+      await repository.deleteCustomer(id);
     },
 
     setManualStatus(id, status, note) {

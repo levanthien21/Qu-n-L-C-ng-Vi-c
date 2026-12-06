@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store/useStore';
-import { parseSheetData, SheetStats } from '../domain/sheetParser';
+import { parseSheetData, slimSheetData, SheetStats } from '../domain/sheetParser';
 import { syncMeetingsFromSheet } from '../domain/meetingSync';
 import { toast } from '../components/Toast';
 import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Clock, CalendarDays, Users, Flame } from 'lucide-react';
@@ -107,7 +107,7 @@ export default function TodayPage() {
          const syncedMeetings = syncMeetingsFromSheet(c.meetingNotes, data.data);
          
          const updates: Partial<Customer> = { 
-           sheetData: data.data,
+           sheetData: slimSheetData(data.data),
            lastSheetSync: new Date().toISOString()
          };
          if (syncedMeetings.changed) {
@@ -400,7 +400,15 @@ export default function TodayPage() {
                         {isSyncing ? 'Đang lấy...' : 'Đồng bộ'}
                       </button>
                       <button 
-                        onClick={() => window.confirm('Bạn có chắc muốn xóa khách hàng này?') && useStore.getState().deleteCustomer(c.id)}
+                        onClick={async () => {
+                          if (!window.confirm('Bạn có chắc muốn xóa khách hàng này?')) return;
+                          try {
+                            await useStore.getState().deleteCustomer(c.id);
+                            toast.success(`Đã xóa vĩnh viễn: ${c.name}`);
+                          } catch {
+                            toast.error('Lỗi mạng khi xóa khách hàng, vui lòng thử lại!');
+                          }
+                        }}
                         className="inline-flex items-center justify-center text-xs px-2.5 py-1.5 rounded-lg font-semibold bg-[#dc2626] hover:bg-[#b91c1c] text-white shadow-sm active:scale-[0.97] transition-all whitespace-nowrap"
                       >
                         Xóa

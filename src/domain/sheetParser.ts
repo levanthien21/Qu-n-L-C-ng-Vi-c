@@ -9,6 +9,19 @@ export interface SheetStats {
   durationDays: number;
 }
 
+/** Chỉ giữ lại các tab cần thiết cho tiến độ (giảm ~87% dung lượng lưu Supabase & localStorage) */
+export function slimSheetData(raw: any): Record<string, any[][]> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Record<string, any[][]> = {};
+  for (const k of Object.keys(raw)) {
+    const lk = k.trim().toLowerCase();
+    if (lk.includes('timeline') || lk.includes('lộ trình') || lk.includes('bàn giao') || lk.includes('hướng dẫn')) {
+      out[k] = raw[k];
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function parseSheetData(data: Record<string, any[][]> | undefined): SheetStats {
   const result: SheetStats = {
     totalTasks: 0,

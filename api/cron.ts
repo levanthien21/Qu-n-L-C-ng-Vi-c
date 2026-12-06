@@ -146,10 +146,17 @@ export default async function handler(req: any, res: any) {
                 const sRes = await fetch(`${gasUrlForSync}?id=${mId[1]}`);
                 const sJson = await sRes.json();
                 if (sJson.success && sJson.data) {
-                  c.sheetData = sJson.data;
+                  const slimmed: Record<string, any> = {};
+                  for (const k of Object.keys(sJson.data)) {
+                    const lk = k.trim().toLowerCase();
+                    if (lk.includes('timeline') || lk.includes('lộ trình') || lk.includes('bàn giao') || lk.includes('hướng dẫn')) {
+                      slimmed[k] = sJson.data[k];
+                    }
+                  }
+                  c.sheetData = Object.keys(slimmed).length ? slimmed : undefined;
                   c.lastSheetSync = new Date(now).toISOString();
                   // Tự động tạo/cập nhật lịch hẹn từ Timeline Sheet
-                  const autoRes = syncCronMeetingsFromSheet(c.meetingNotes, sJson.data, currentDateStr);
+                  const autoRes = syncCronMeetingsFromSheet(c.meetingNotes, c.sheetData, currentDateStr);
                   if (autoRes.changed) c.meetingNotes = autoRes.meetings;
                   hasUpdates = true;
                 }
