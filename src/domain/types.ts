@@ -252,6 +252,7 @@ export interface Settings {
   tgMeetingRemindFirst?: number;
   tgMeetingRemindSecond?: number;
   personalMeetings?: PersonalMeeting[];
+  sopMessageTemplates?: Record<string, string>;
   lastDutyEveningNotify?: string;
 }
 
