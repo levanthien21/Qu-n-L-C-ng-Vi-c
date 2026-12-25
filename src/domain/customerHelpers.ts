@@ -3,7 +3,7 @@ import type { Customer } from './types';
 
 export const TOTAL_SOP_ITEMS = 48;
 
-export function getBadgeTone(status: string): 'red' | 'purple' | 'dark-yellow' | 'dark-blue' | 'green' | 'slate' {
+export function getBadgeTone(status: string): 'red' | 'purple' | 'dark-yellow' | 'dark-blue' | 'green' | 'yellow' | 'slate' {
   switch (status) {
     case 'DV-Gets':
       return 'red';
@@ -15,9 +15,17 @@ export function getBadgeTone(status: string): 'red' | 'purple' | 'dark-yellow' |
       return 'dark-blue';
     case 'DV – Done':
       return 'green';
+    case 'Bảo lưu':
+      return 'yellow';
+    case 'Tạm dừng':
+      return 'slate';
     default:
       return 'slate';
   }
+}
+
+export function isCustomerHeld(c: Customer): boolean {
+  return c.manualStatus === 'paused' || c.manualStatus === 'reserved' || c.manualStatus === 'ticket_closed';
 }
 
 export function getCustomerStatus(stats: SheetStats): string {
@@ -67,10 +75,15 @@ export function formatDateVN(dateStr: string | null): string {
 
 export function getCustomerSummary(c: Customer) {
   const stats = parseSheetData(c.sheetData);
-  const status = getCustomerStatus(stats);
-  const isDone = status === 'DV – Done';
+  const sheetStatus = getCustomerStatus(stats);
+  const isPaused = c.manualStatus === 'paused' || c.manualStatus === 'ticket_closed';
+  const isReserved = c.manualStatus === 'reserved';
+  const isHeld = isPaused || isReserved;
+  const isDone = !isHeld && (c.manualStatus === 'completed' || sheetStatus === 'DV – Done');
+  const status = isReserved ? 'Bảo lưu' : isPaused ? 'Tạm dừng' : isDone ? 'DV – Done' : sheetStatus;
+  const isActive = !isDone && !isHeld;
   const handoverDate = addDaysStr(stats.startDate, stats.durationDays);
-  const remainingDays = getRemainingDays(handoverDate, isDone && c.completedAt ? c.completedAt : null);
+  const remainingDays = isHeld ? null : getRemainingDays(handoverDate, isDone && c.completedAt ? c.completedAt : null);
   const sopDone = Math.min(Object.values(c.sopChecklist || {}).filter(Boolean).length, TOTAL_SOP_ITEMS);
   const sopPct = Math.round((sopDone / TOTAL_SOP_ITEMS) * 100);
   const upcomingMeetings = (c.meetingNotes || [])
@@ -81,6 +94,10 @@ export function getCustomerSummary(c: Customer) {
     stats,
     status,
     isDone,
+    isPaused,
+    isReserved,
+    isHeld,
+    isActive,
     handoverDate,
     remainingDays,
     sopDone,

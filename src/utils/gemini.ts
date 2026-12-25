@@ -19,7 +19,8 @@ export function buildWorkspaceContext(
   const dayOfMonth = now.getDate();
 
   const summaries = customers.map((c) => ({ c, s: getCustomerSummary(c) }));
-  const active = summaries.filter((x) => !x.s.isDone);
+  const active = summaries.filter((x) => !x.s.isDone && !x.s.isHeld);
+  const held = summaries.filter((x) => x.s.isHeld);
   const done = summaries.filter((x) => x.s.isDone);
   const urgent = active.filter((x) => x.s.remainingDays !== null && x.s.remainingDays <= 5);
 
@@ -30,6 +31,7 @@ export function buildWorkspaceContext(
   lines.push(`=== TỔNG QUAN KHÁCH HÀNG ===`);
   lines.push(`- Tổng số khách: ${customers.length}`);
   lines.push(`- Đang triển khai: ${active.length}`);
+  lines.push(`- Tạm dừng / Bảo lưu (không tính đang triển khai): ${held.length}`);
   lines.push(`- Đã hoàn thành (DV – Done): ${done.length}`);
   lines.push(`- Khách sắp đến hạn / trễ hạn (<= 5 ngày): ${urgent.length}`);
   lines.push(``);
@@ -77,6 +79,14 @@ export function buildWorkspaceContext(
     lines.push(`(Không có khách đang triển khai)`);
   } else {
     for (const { c, s } of active) formatCustomerBlock(c, s, false);
+  }
+
+  if (held.length > 0) {
+    lines.push(``);
+    lines.push(`=== KHÁCH TẠM DỪNG / BẢO LƯU (${held.length}) ===`);
+    for (const { c, s } of held) {
+      lines.push(`• ${c.name} | Trạng thái: ${s.status}${c.manualStatusNote ? ` (${c.manualStatusNote})` : ''}`);
+    }
   }
 
   lines.push(``);

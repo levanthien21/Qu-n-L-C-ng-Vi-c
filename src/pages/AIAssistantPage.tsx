@@ -172,7 +172,7 @@ export default function AIAssistantPage() {
     const isMidCycle = day >= 14;
 
     const summaries = customers.map((c) => ({ c, s: getCustomerSummary(c) }));
-    const active = summaries.filter((x) => !x.s.isDone);
+    const active = summaries.filter((x) => !x.s.isDone && !x.s.isHeld);
     const done = summaries.filter((x) => x.s.isDone);
     const urgent = active.filter((x) => x.s.remainingDays !== null && x.s.remainingDays <= 5);
 

@@ -124,9 +124,9 @@ export default function CustomerDetailPage() {
 
   const setStatus = (v: string) => {
     if (v === 'auto') return store.setManualStatus(customer.id, null);
-    const label = { paused: 'Tạm dừng', ticket_closed: 'Tạm đóng ticket', completed: 'Hoàn thành' }[v as ManualStatus];
+    const label = { paused: 'Tạm dừng', reserved: 'Bảo lưu', ticket_closed: 'Tạm đóng ticket', completed: 'Hoàn thành' }[v as ManualStatus];
     if (v === 'ticket_closed' && !window.confirm('Bạn đã báo sale và nhắn lên nhóm chưa? Chuyển sang "Tạm đóng ticket"?')) return;
-    const note = v === 'ticket_closed' || v === 'paused' ? (window.prompt(`Ghi chú lý do ${label} (có thể bỏ trống):`) ?? '') : '';
+    const note = v === 'ticket_closed' || v === 'paused' || v === 'reserved' ? (window.prompt(`Ghi chú lý do ${label} (có thể bỏ trống):`) ?? '') : '';
     store.setManualStatus(customer.id, v as ManualStatus, note);
   };
 

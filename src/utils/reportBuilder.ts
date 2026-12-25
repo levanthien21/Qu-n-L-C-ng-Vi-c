@@ -14,7 +14,8 @@ export function buildAutoReport(
   const dateVN = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
 
   const summaries = customers.map((c) => ({ c, s: getCustomerSummary(c) }));
-  const active = summaries.filter((x) => !x.s.isDone);
+  const active = summaries.filter((x) => !x.s.isDone && !x.s.isHeld);
+  const held = summaries.filter((x) => x.s.isHeld);
   const done = summaries.filter((x) => x.s.isDone);
 
   const todayPlans: DailyPlanItem[] = settings.dailyPlans?.[todayKey] || [];
@@ -79,7 +80,7 @@ export function buildAutoReport(
       `3. CẬP NHẬT KHÁCH ĐANG TRIỂN KHAI (${active.length} khách):`,
       ...(active.length ? active.map(formatCustomerLine) : ['- Không có khách đang triển khai']),
       ``,
-      `4. TỔNG ĐÃ HOÀN THÀNH (DV – Done): ${done.length} khách`,
+      `4. TỔNG ĐÃ HOÀN THÀNH (DV – Done): ${done.length} khách${held.length ? ` | Tạm dừng/Bảo lưu: ${held.length} khách` : ''}`,
     ];
     return lines.join('\n');
   }

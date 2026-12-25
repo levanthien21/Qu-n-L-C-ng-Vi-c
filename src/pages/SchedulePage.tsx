@@ -55,8 +55,9 @@ export default function SchedulePage() {
     const active: typeof customers = [];
     const done: typeof customers = [];
     for (const c of customers) {
-      if (getCustomerSummary(c).isDone) done.push(c);
-      else active.push(c);
+      const s = getCustomerSummary(c);
+      if (s.isDone) done.push(c);
+      else if (!s.isHeld) active.push(c);
     }
     return { activeCustomers: active, doneCustomers: done };
   }, [customers]);

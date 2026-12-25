@@ -74,7 +74,7 @@ export default function Layout() {
       const STALE_MS = 15 * 60 * 1000;
       const active = customers.filter((c) => {
         if (!c.sheetLink) return false;
-        if (c.manualStatus && c.manualStatus !== 'paused') return false;
+        if (c.manualStatus) return false;
         if (c.lastSheetSync && now - new Date(c.lastSheetSync).getTime() < STALE_MS) return false;
         return true;
       });

@@ -2,7 +2,7 @@ import type { DateStr } from './dates';
 
 export type TaskStatus = 'todo' | 'doing' | 'waiting_customer' | 'waiting_audit' | 'done';
 export type PaymentStatus = 'full' | 'partial';
-export type ManualStatus = 'paused' | 'ticket_closed' | 'completed';
+export type ManualStatus = 'paused' | 'reserved' | 'ticket_closed' | 'completed';
 export type Anchor = 'start' | 'end';
 export type Recurrence = 'none' | 'daily' | 'weekly';
 export type TaskCondition = 'payment_partial';

@@ -125,7 +125,9 @@ export default async function handler(req: any, res: any) {
         if (isDone(getSt('kick-off')) || isDone(getSt('kick off'))) return 'DV – CB Kiến Thức';
         return 'DV-Gets';
       };
-      const isCustomerDone = (c: any): boolean => getCustomerStage(c) === 'DV – Done';
+      const isCustomerHeld = (c: any): boolean =>
+        c.manualStatus === 'paused' || c.manualStatus === 'reserved' || c.manualStatus === 'ticket_closed';
+      const isCustomerDone = (c: any): boolean => !isCustomerHeld(c) && getCustomerStage(c) === 'DV – Done';
 
       // --- 0.5 SERVER-SIDE AUTO-SYNC GOOGLE SHEETS & AUTO-SCHEDULE TIMELINE MEETINGS ---
       const gasUrlForSync =
@@ -198,7 +200,8 @@ export default async function handler(req: any, res: any) {
 
       // --- 2. AUTOMATED REPORTS (09:00, 17:30, SATURDAY, END OF MONTH) ---
       if (settings.telegramNotifyReports !== false) {
-        const activeCustomers = customers.filter((c: any) => !isCustomerDone(c));
+        const activeCustomers = customers.filter((c: any) => !isCustomerDone(c) && !isCustomerHeld(c));
+        const heldCustomers = customers.filter((c: any) => isCustomerHeld(c));
         const doneCustomers = customers.filter((c: any) => isCustomerDone(c));
         const todayPlans = settings.dailyPlans?.[currentDateStr] || [];
         const todayMeetings = [
@@ -234,7 +237,7 @@ export default async function handler(req: any, res: any) {
 
           const msg =
             `🤖 <b>TRỢ LÝ GIÁM SÁT TIẾN ĐỘ HÀNG NGÀY (${vnDay}/${vnMonth})</b>\n` +
-            `📌 Đang triển khai: <b>${activeCustomers.length}</b> | Đã hoàn thành: <b>${doneCustomers.length}</b>\n\n` +
+            `📌 Đang triển khai: <b>${activeCustomers.length}</b> | Tạm dừng/Bảo lưu: <b>${heldCustomers.length}</b> | Đã hoàn thành: <b>${doneCustomers.length}</b>\n\n` +
             `<b>📊 TIẾN ĐỘ TỪNG KHÁCH ĐANG CHẠY:</b>\n` +
             (progressLines.length ? progressLines.join('\n') : '• Không có khách đang triển khai') +
             `\n\n⏰ <b>LỊCH HỌP HÔM NAY:</b>\n${mtgTxt}${tmrMtgTxt}\n\n` +

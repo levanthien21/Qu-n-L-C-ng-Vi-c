@@ -4,7 +4,7 @@ import { useStore } from '../store/useStore';
 import { parseSheetData, slimSheetData, SheetStats } from '../domain/sheetParser';
 import { syncMeetingsFromSheet } from '../domain/meetingSync';
 import { toast } from '../components/Toast';
-import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Clock, CalendarDays, Users, Flame } from 'lucide-react';
+import { Search, Filter, ExternalLink, RefreshCw, CheckCircle2, Plus, X, Clock, CalendarDays, Users, Flame, Copy, PauseCircle, Archive, Play } from 'lucide-react';
 import { Badge, ProgressBar } from '../components/ui';
 import { CustomerFormModal } from '../components/CustomerFormModal';
 import { SOPGuide } from '../components/SOPGuide';
@@ -58,6 +58,8 @@ export default function TodayPage() {
         case 'DV – Test AI': return 'dark-yellow';
         case 'DV – Actual Run': return 'dark-blue';
         case 'DV – Done': return 'green';
+        case 'Bảo lưu': return 'yellow';
+        case 'Tạm dừng': return 'slate';
         default: return 'slate';
      }
   };
@@ -168,20 +170,31 @@ export default function TodayPage() {
   };
 
   const statsById = useMemo(() => {
-    const map = new Map<string, { stats: SheetStats; status: string; remaining: number | null; handoverDate: string | null }>();
+    const map = new Map<string, { stats: SheetStats; status: string; isDone: boolean; isHeld: boolean; remaining: number | null; handoverDate: string | null }>();
     for (const c of customers) {
       const stats = parseSheetData(c.sheetData);
-      const status = getCustomerStatus(stats);
-      const done = status === "DV – Done";
+      const sheetStatus = getCustomerStatus(stats);
+      const isPaused = c.manualStatus === 'paused' || c.manualStatus === 'ticket_closed';
+      const isReserved = c.manualStatus === 'reserved';
+      const isHeld = isPaused || isReserved;
+      const done = !isHeld && (c.manualStatus === 'completed' || sheetStatus === "DV – Done");
+      const status = isReserved ? 'Bảo lưu' : isPaused ? 'Tạm dừng' : done ? 'DV – Done' : sheetStatus;
       const mNghiemThu = stats.milestones.find(m => m.name.toLowerCase().includes('nghiệm thu') || m.name.toLowerCase().includes('buổi 3'));
       const sheetHandover = mNghiemThu?.end || mNghiemThu?.start || null;
       const handoverDate = (sheetHandover && /^\d{4}-\d{2}-\d{2}/.test(sheetHandover)) ? sheetHandover.slice(0, 10) : addDays(stats.startDate, stats.durationDays);
       const effectiveCompletedAt = done ? (c.completedAt || handoverDate) : null;
-      const remaining = getRemainingDays(handoverDate, effectiveCompletedAt);
-      map.set(c.id, { stats, status, remaining, handoverDate });
+      const remaining = isHeld ? null : getRemainingDays(handoverDate, effectiveCompletedAt);
+      map.set(c.id, { stats, status, isDone: done, isHeld, remaining, handoverDate });
     }
     return map;
   }, [customers]);
+
+  const setHoldTag = (c: Customer, tag: 'paused' | 'reserved' | null) => {
+    useStore.getState().setManualStatus(c.id, tag);
+    if (tag === 'paused') toast.success(`Đã gắn thẻ Tạm dừng: ${c.name}`);
+    else if (tag === 'reserved') toast.success(`Đã gắn thẻ Bảo lưu: ${c.name}`);
+    else toast.success(`Đã chuyển lại Đang triển khai: ${c.name}`);
+  };
 
   const hasUpcomingMeeting = (c: Customer) =>
     (c.meetingNotes || []).some(m => !m.done && new Date(m.date).getTime() >= Date.now() - 12 * 3600000);
@@ -193,10 +206,10 @@ export default function TodayPage() {
     const matchSearch = !q || c.name.toLowerCase().includes(q) || (c.industry || '').toLowerCase().includes(q);
     const matchStatus = filterStatus === 'ALL' || status === filterStatus;
     const rem = meta.remaining;
-    const isDoneC = status === "DV – Done";
+    const isActiveC = !meta.isDone && !meta.isHeld;
     let matchUrgency = true;
-    if (urgency === 'overdue') matchUrgency = !isDoneC && rem !== null && rem < 0;
-    else if (urgency === 'soon') matchUrgency = !isDoneC && rem !== null && rem >= 0 && rem <= 5;
+    if (urgency === 'overdue') matchUrgency = isActiveC && rem !== null && rem < 0;
+    else if (urgency === 'soon') matchUrgency = isActiveC && rem !== null && rem >= 0 && rem <= 5;
     else if (urgency === 'meeting') matchUrgency = hasUpcomingMeeting(c);
     return matchSearch && matchStatus && matchUrgency;
   }), [customers, statsById, searchTerm, filterStatus, urgency]);
@@ -219,7 +232,7 @@ export default function TodayPage() {
     for (const c of customers) {
       const meta = statsById.get(c.id)!;
       counts[meta.status] = (counts[meta.status] || 0) + 1;
-      if (meta.status !== "DV – Done" && meta.remaining !== null) {
+      if (!meta.isDone && !meta.isHeld && meta.remaining !== null) {
         if (meta.remaining < 0) overdue++;
         else if (meta.remaining <= 5) soon++;
       }
@@ -228,9 +241,17 @@ export default function TodayPage() {
     return { statusCounts: counts, overdueCount: overdue, soonCount: soon, meetingCount: meeting };
   }, [customers, statsById]);
 
+  const activeCustomers = filteredCustomers.filter(c => {
+    const m = statsById.get(c.id);
+    return m && !m.isDone && !m.isHeld;
+  });
+  const heldCustomers = filteredCustomers.filter(c => statsById.get(c.id)?.isHeld);
+  const completedList = filteredCustomers.filter(c => statsById.get(c.id)?.isDone);
+
   const total = filteredCustomers.length;
-  const completedCount = filteredCustomers.filter(c => statsById.get(c.id)?.status === "DV – Done").length;
-  const inProgressCount = total - completedCount;
+  const inProgressCount = activeCustomers.length;
+  const heldCount = heldCustomers.length;
+  const completedCount = completedList.length;
 
   const renderTable = (list: Customer[], emptyMessage: string, isCompletedSection = false) => (
     <div className="card overflow-x-auto mb-8 overflow-hidden">
@@ -252,7 +273,8 @@ export default function TodayPage() {
             const handoverDate = meta.handoverDate;
             const currentStatus = meta.status;
             
-            const isDone = currentStatus === "DV – Done";
+            const isDone = meta.isDone;
+            const isHeld = meta.isHeld;
             const remainingDays = meta.remaining;
             
             const timePercent = getTimeProgress(stats.startDate, handoverDate);
@@ -281,9 +303,23 @@ export default function TodayPage() {
             return (
               <tr key={c.id} className="hover:bg-orange-100/40 dark:hover:bg-slate-800/30 transition-colors">
                 <td className="p-3.5 align-top">
-                  <button onClick={() => setDetailCustomerId(c.id)} className="text-[15px] font-bold text-[#c2410c] dark:text-orange-400 hover:text-[#ea580c] hover:underline text-left transition-colors leading-snug">
-                    {c.name}
-                  </button>
+                  <div className="flex items-start gap-1.5">
+                    <button onClick={() => setDetailCustomerId(c.id)} className="text-[15px] font-bold text-[#c2410c] dark:text-orange-400 hover:text-[#ea580c] hover:underline text-left transition-colors leading-snug">
+                      {c.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigator.clipboard.writeText(c.name);
+                        toast.success(`Đã copy: ${c.name}`);
+                      }}
+                      title="Copy nhanh tên khách hàng"
+                      className="mt-0.5 shrink-0 rounded-md p-1 text-[var(--text-muted)] hover:bg-orange-100 hover:text-[#ea580c] active:scale-95 transition-all"
+                    >
+                      <Copy size={13} strokeWidth={2} />
+                    </button>
+                  </div>
                   <div className="text-xs font-semibold text-[var(--text-secondary)] mt-1">{c.industry || 'Chưa phân loại'}</div>
                   {c.sheetLink ? (
                     <a href={c.sheetLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#1d4ed8] hover:underline mt-1">
@@ -336,7 +372,7 @@ export default function TodayPage() {
                    <div className="w-full min-w-[260px] max-w-[290px]">
                      <div className="flex items-center justify-between gap-2 mb-2.5">
                        <Badge tone={getBadgeTone(currentStatus)}>{currentStatus}</Badge>
-                       {!isCompletedSection && remainingDays !== null && (() => {
+                       {!isCompletedSection && !isHeld && remainingDays !== null && (() => {
                           const overdue = remainingDays < 0;
                           const urgent = !overdue && remainingDays <= 5;
                           const notice = !overdue && !urgent && remainingDays <= 10;
@@ -346,6 +382,11 @@ export default function TodayPage() {
                             </span>
                           )
                        })()}
+                       {isHeld && (
+                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-amber-100 text-amber-900 border-amber-300">
+                             Không tính triển khai
+                          </span>
+                       )}
                        {isCompletedSection && remainingDays !== null && (
                           <span className={`text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-full border shadow-sm ${remainingDays < -2 ? 'bg-[#dc2626] text-white border-[#b91c1c]' : 'bg-[#15803d] text-white border-[#166534]'}`}>
                              {remainingDays > 0 ? `Sớm ${remainingDays} ngày` : remainingDays < -2 ? `Trễ ${-remainingDays} ngày` : 'Đúng hạn'}
@@ -356,7 +397,7 @@ export default function TodayPage() {
                      {(() => {
                         const sopDone = Math.min(Object.values(c.sopChecklist || {}).filter(Boolean).length, 48);
                         const sopPct = Math.round((sopDone / 48) * 100);
-                        const behind = !isDone && (sopPct + 15 < timePercent);
+                        const behind = !isDone && !isHeld && (sopPct + 15 < timePercent);
                         
                         return (
                           <div className="bg-white dark:bg-slate-800/80 border border-orange-900/15 dark:border-slate-700 rounded-xl p-2.5 shadow-sm">
@@ -414,6 +455,49 @@ export default function TodayPage() {
                         Xóa
                       </button>
                     </div>
+                    {!isDone && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {isHeld ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setHoldTag(c, null)}
+                              className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md font-semibold bg-[#15803d] hover:bg-[#166534] text-white shadow-sm active:scale-[0.97] transition-all whitespace-nowrap"
+                              title="Chuyển lại sang nhóm Đang triển khai"
+                            >
+                              <Play size={10} /> Tiếp tục
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setHoldTag(c, c.manualStatus === 'reserved' ? 'paused' : 'reserved')}
+                              className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md font-semibold bg-white hover:bg-amber-50 text-[var(--text-secondary)] border border-[var(--border-strong)] active:scale-[0.97] transition-all whitespace-nowrap"
+                              title="Đổi giữa Tạm dừng và Bảo lưu"
+                            >
+                              {c.manualStatus === 'reserved' ? '→ Tạm dừng' : '→ Bảo lưu'}
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setHoldTag(c, 'paused')}
+                              className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md font-semibold bg-[#475569] hover:bg-[#334155] text-white shadow-sm active:scale-[0.97] transition-all whitespace-nowrap"
+                              title="Gắn thẻ Tạm dừng (không tính đang triển khai)"
+                            >
+                              <PauseCircle size={11} /> Tạm dừng
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setHoldTag(c, 'reserved')}
+                              className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md font-semibold bg-[#d97706] hover:bg-[#b45309] text-white shadow-sm active:scale-[0.97] transition-all whitespace-nowrap"
+                              title="Gắn thẻ Bảo lưu (không tính đang triển khai)"
+                            >
+                              <Archive size={11} /> Bảo lưu
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -431,9 +515,6 @@ export default function TodayPage() {
       </table>
     </div>
   );
-
-  const activeCustomers = filteredCustomers.filter(c => statsById.get(c.id)?.status !== "DV – Done");
-  const completedList = filteredCustomers.filter(c => statsById.get(c.id)?.status === "DV – Done");
 
   return (
     <div className="space-y-6">
@@ -454,7 +535,7 @@ export default function TodayPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-5 border-t-4 border-t-blue-500 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold text-[var(--text-secondary)]">Tổng khách hàng</div>
@@ -473,6 +554,16 @@ export default function TodayPage() {
           </div>
           <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-orange-500 to-red-500 text-white flex items-center justify-center shadow-md shadow-orange-500/30 shrink-0">
             <Flame size={22} strokeWidth={2} />
+          </div>
+        </div>
+        <div className="card p-5 border-t-4 border-t-amber-500 flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">Tạm dừng / Bảo lưu</div>
+            <div className="mt-1.5 text-3xl font-bold tabular-nums text-[#b45309]">{heldCount}</div>
+            <div className="mt-1 text-xs text-[var(--text-muted)]">Không tính đang triển khai</div>
+          </div>
+          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-amber-500 to-yellow-600 text-white flex items-center justify-center shadow-md shadow-amber-500/25 shrink-0">
+            <PauseCircle size={22} strokeWidth={2} />
           </div>
         </div>
         <div className="card p-5 border-t-4 border-t-emerald-500 flex items-center justify-between gap-3">
@@ -508,7 +599,7 @@ export default function TodayPage() {
               className="input pl-8 pr-7 cursor-pointer appearance-none w-auto"
             >
               <option value="ALL">Tất cả trạng thái</option>
-              {['DV-Gets', 'DV – CB Kiến Thức', 'DV – Test AI', 'DV – Actual Run', 'DV – Done'].map((s) => (
+              {['DV-Gets', 'DV – CB Kiến Thức', 'DV – Test AI', 'DV – Actual Run', 'Tạm dừng', 'Bảo lưu', 'DV – Done'].map((s) => (
                 <option key={s} value={s}>{s} ({statusCounts[s] || 0})</option>
               ))}
             </select>
@@ -558,6 +649,17 @@ export default function TodayPage() {
         </h2>
         {renderTable(activeCustomers, 'Không có khách hàng nào đang triển khai')}
       </div>
+
+      {heldCustomers.length > 0 && (
+        <div className="space-y-3 pt-2">
+          <h2 className="text-[15px] font-semibold text-[var(--text-primary)] flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#d97706]" />
+            Khách hàng tạm dừng / bảo lưu
+            <span className="text-xs font-mono text-[var(--text-muted)]">({heldCustomers.length})</span>
+          </h2>
+          {renderTable(heldCustomers, 'Chưa có khách hàng tạm dừng hoặc bảo lưu')}
+        </div>
+      )}
 
       {completedList.length > 0 && (
         <div className="space-y-3 pt-2">
